@@ -1,0 +1,71 @@
+{
+  "$schema-note": "Props for the ONE shared Dawn chrome (https://dawnstudio.app/lib/dawn-chrome/v1/dawn-chrome.mjs). Edit here, then `node scripts/dawn-chrome.mjs sync`; CI runs `check`. app.html is the app screen (its app bar is the app's toolbar, not site chrome) and is not listed.",
+  "brand": {
+    "name": "OneSpends",
+    "logo": "./icons/icon-192.png",
+    "href": "./"
+  },
+  "accent": "var(--brand)",
+  "line": "var(--line)",
+  "maxWidth": "920px",
+  "header": {},
+  "footer": {
+    "tagline": "<strong>OneSpends</strong> · a Dawn Studio product · <a href=\"./app\">開 App</a>",
+    "links": [
+      {
+        "href": "https://moneyrate.dawnstudio.app",
+        "label": "MoneyRate 匯率"
+      },
+      {
+        "href": "https://openmusic.dawnstudio.app",
+        "label": "OpenMusic"
+      },
+      {
+        "href": "./tour",
+        "label": "產品導覽"
+      },
+      {
+        "href": "./guides",
+        "label": "匯入教學"
+      },
+      {
+        "href": "./value",
+        "label": "你得到啲乜"
+      }
+    ]
+  },
+  "pages": [
+    {
+      "path": "index.html",
+      "override": {
+        "header": {
+          "actions": "<nav><a href=\"./\" aria-current=\"page\">主頁</a><a href=\"./tour\">產品導覽</a><a href=\"./guides\">匯入教學</a><a href=\"./value\">你得到啲乜</a><a href=\"./app\" class=\"nav-app\">開 App</a></nav>"
+        }
+      }
+    },
+    {
+      "path": "tour.html",
+      "override": {
+        "header": {
+          "actions": "<nav><a href=\"./\">主頁</a><a href=\"./tour\" aria-current=\"page\">產品導覽</a><a href=\"./guides\">匯入教學</a><a href=\"./value\">你得到啲乜</a><a href=\"./app\" class=\"nav-app\">開 App</a></nav>"
+        }
+      }
+    },
+    {
+      "path": "guides.html",
+      "override": {
+        "header": {
+          "actions": "<nav><a href=\"./\">主頁</a><a href=\"./tour\">產品導覽</a><a href=\"./guides\" aria-current=\"page\">匯入教學</a><a href=\"./value\">你得到啲乜</a><a href=\"./app\" class=\"nav-app\">開 App</a></nav>"
+        }
+      }
+    },
+    {
+      "path": "value.html",
+      "override": {
+        "header": {
+          "actions": "<nav><a href=\"./\">主頁</a><a href=\"./tour\">產品導覽</a><a href=\"./guides\">匯入教學</a><a href=\"./value\" aria-current=\"page\">你得到啲乜</a><a href=\"./app\" class=\"nav-app\">開 App</a></nav>"
+        }
+      }
+    }
+  ]
+}

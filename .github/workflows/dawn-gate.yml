@@ -16,3 +16,5 @@ jobs:
       - uses: actions/checkout@v4
       - name: Run Dawn Gate check
         run: python3 .github/dawn-gate/check.py .
+      - name: Dawn Chrome check (shared header/footer, fetched from dawnstudio.app)
+        run: node scripts/dawn-chrome.mjs check
