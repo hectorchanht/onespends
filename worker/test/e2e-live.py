@@ -126,6 +126,7 @@ ok("stale push skipped by last-write-wins")
 http("PUT", "/api/sync", {"records": [{"id": "e2e-rec-1", "updatedAt": now + 200000, "deleted": True}]}, cookie=cookie)
 http("POST", "/api/auth/logout", cookie=cookie)
 uid = d1(f"SELECT id FROM users WHERE email = '{EMAIL}'")[0]["id"]
+# hard-delete: e2e cleanup purges the throwaway test user this script created, not real user data
 d1(f"DELETE FROM spends WHERE user_id = '{uid}'")
 d1(f"DELETE FROM sessions WHERE user_id = '{uid}'")
 d1(f"DELETE FROM magic_tokens WHERE email = '{EMAIL}'")

@@ -6,6 +6,9 @@
 -- new apps get a 90-day full trial).
 
 CREATE TABLE IF NOT EXISTS users (
+  -- R3 soft delete (conv-575): no code path deletes a user; the only deletion is an account-erasure request.
+  -- hard-delete: account erasure (GDPR Art. 17) must really remove the row, since it holds the email (PII).
+  -- A soft-deleted row would keep that PII, and this table is the shared @dawn-studio/auth schema (no private deleted_at fork).
   id TEXT PRIMARY KEY,
   email TEXT NOT NULL UNIQUE,
   created_at INTEGER,
@@ -45,6 +48,9 @@ CREATE TABLE IF NOT EXISTS rate_limits (
 -- A write is accepted only when its updated_at beats the latest version's
 -- (last-write-wins); stale writes are acknowledged but not appended.
 CREATE TABLE IF NOT EXISTS spends (
+  -- R3 soft delete (conv-575): already soft by design, so no deleted_at column is needed.
+  -- hard-delete: none, rows are never deleted; a delete is a tombstone version (deleted = 1, updated_at = delete time)
+  -- appended to this log, so every past version of a record stays recoverable (stronger than one deleted_at).
   seq INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id TEXT NOT NULL,
   record_id TEXT NOT NULL,
