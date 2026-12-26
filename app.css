@@ -69,15 +69,7 @@
 }
 .month-picker-actions { display: flex; gap: 8px; }
 .month-picker-actions .btn { flex: 1; justify-content: center; }
-.icon-btn {
-  appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
-  min-width: 40px; min-height: 40px; padding: 0 10px; border-radius: 999px;
-  border: 1px solid var(--line); background: var(--card); color: var(--text);
-  font: inherit; font-weight: 800; font-size: 1.1rem; cursor: pointer;
-}
-.icon-btn:hover { border-color: var(--brand); }
-.icon-btn:disabled { opacity: 0.35; cursor: default; }
-.icon-btn:focus-visible, .scan-fab:focus-visible, .file-pick:focus-visible, .spend-row:focus-visible, .legend-chip:focus-visible {
+.file-pick:focus-visible, .spend-row:focus-visible, .legend-chip:focus-visible {
   outline: 3px solid rgba(34, 197, 94, 0.45); outline-offset: 2px;
 }
 .tour-btn { font-size: 0.95rem; color: var(--muted); }
@@ -227,15 +219,6 @@
 /* empty-state glance card: real labeled actions, not glyph footers */
 .gc-sub { font-size: 0.95rem; font-weight: 700; opacity: 0.85; }
 .gc-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-.gc-btn {
-  appearance: none; border: 1px solid rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.14);
-  color: #fff; font: inherit; font-weight: 800; font-size: 1.05rem; line-height: 1;
-  width: 48px; height: 44px; padding: 0; border-radius: 999px; cursor: pointer;
-  display: inline-flex; align-items: center; justify-content: center; flex: none;
-}
-.gc-btn:hover { background: rgba(255, 255, 255, 0.26); }
-.gc-btn:active { transform: scale(0.97); }
-.gc-btn:focus-visible { outline: 3px solid rgba(255, 255, 255, 0.6); outline-offset: 2px; }
 .gc-demo {
   align-self: flex-start; margin-top: 12px; color: #eafff0; font-weight: 800; font-size: 0.92rem;
   text-decoration: none; border-bottom: 2px solid rgba(255, 255, 255, 0.4); padding-bottom: 1px;
@@ -401,17 +384,6 @@ svg .donut-seg { background: none; }
   backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--line); box-shadow: var(--shadow);
 }
-.icon-btn.round { width: 48px; height: 48px; padding: 0; font-size: 1.3rem; }
-.scan-fab {
-  appearance: none; border: 0; padding: 0; font-family: inherit; font-size: 2rem; line-height: 1;
-  width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
-  background: var(--brand-strong); color: #fff;
-  box-shadow: 0 6px 18px rgba(20, 83, 45, 0.45), inset 0 -3px 0 rgba(0, 0, 0, 0.15);
-  transition: transform 0.12s;
-}
-.scan-fab:hover { transform: scale(1.04); }
-.scan-fab:active { transform: scale(0.96); }
-@media (prefers-color-scheme: dark) { .scan-fab { color: #0b120c; } }
 
 /* ---------- toasts ---------- */
 .toast-zone {
@@ -508,7 +480,7 @@ dialog.sheet .form-actions { flex-wrap: wrap; }
     position: static; box-shadow: none; background: none; border: 0;
     backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; gap: 8px;
   }
-  .scan-fab { width: 60px; height: 60px; }
+  .icon-btn.fab { width: 60px; height: 60px; }
   .toast-zone { bottom: 24px; }
 }
 

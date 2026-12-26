@@ -121,9 +121,9 @@ function renderGlance(thisMonth, cur, prev) {
       <div class="gc-amt">0</div>
       <div class="gc-sub">未有記錄</div>
       <div class="gc-actions">
-        <button type="button" class="gc-btn" data-act="scan" aria-label="影收據" title="影收據"><span aria-hidden="true">📷</span></button>
-        <button type="button" class="gc-btn" data-act="add" aria-label="加一筆" title="加一筆"><span aria-hidden="true">＋</span></button>
-        <button type="button" class="gc-btn" data-act="import" aria-label="匯入檔案" title="匯入檔案"><span aria-hidden="true">⬆</span></button>
+        <button type="button" class="icon-btn on-brand" data-act="scan" aria-label="影收據" title="影收據"><span aria-hidden="true">📷</span></button>
+        <button type="button" class="icon-btn on-brand" data-act="add" aria-label="加一筆" title="加一筆"><span aria-hidden="true">＋</span></button>
+        <button type="button" class="icon-btn on-brand" data-act="import" aria-label="匯入檔案" title="匯入檔案"><span aria-hidden="true">⬆</span></button>
       </div>
       <a class="gc-demo" href="./app?demo=1">睇示範數據 →</a>
     </article>`;

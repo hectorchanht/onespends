@@ -11,9 +11,9 @@
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="icon" href="./icons/icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-<link rel="stylesheet" href="./styles.css?v=23">
+<link rel="stylesheet" href="./styles.css?v=24">
 <link rel="stylesheet" href="./vendor/driver.css?v=23">
-<link rel="stylesheet" href="./app.css?v=25">
+<link rel="stylesheet" href="./app.css?v=26">
 </head>
 <body class="app-page">
 <script>
@@ -99,7 +99,7 @@
     <button type="button" class="icon-btn round" id="addBtn" title="加一筆" aria-label="＋ 加一筆"><span aria-hidden="true">＋</span></button>
     <button type="button" class="icon-btn round" id="csvImportButton" title="匯入" aria-label="⬆ 匯入檔案"><span aria-hidden="true">⬆</span></button>
     <button type="button" class="icon-btn round" id="exportBtn" title="匯出 CSV" aria-label="⬇ 匯出 CSV"><span aria-hidden="true">⬇</span></button>
-    <button type="button" id="scanButton" class="scan-fab" title="掃收據" aria-label="📷 掃收據入數">📷</button>
+    <button type="button" id="scanButton" class="icon-btn fab" title="掃收據" aria-label="📷 掃收據入數">📷</button>
     <input type="file" id="receiptFile" accept="image/*" capture="environment" hidden>
   </nav>
   <button type="button" class="icon-btn tour-btn" data-tour-start title="導覽 · Take the tour" aria-label="導覽 · Take the tour">？</button>
@@ -192,7 +192,7 @@
 <div id="bootWatchdog" hidden role="alert" style="position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:200;background:#7f1d1d;color:#fff;border-radius:14px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.45);font-weight:600;">
   <p style="margin:0 0 6px;">App 載入唔完整 — 可能係部機留住咗舊版檔案。</p>
   <p id="bootWatchdogErr" style="margin:0 0 10px;font-size:.78rem;font-weight:500;opacity:.85;word-break:break-all;"></p>
-  <button type="button" id="bootWatchdogBtn" style="background:#fff;color:#7f1d1d;border:0;border-radius:10px;padding:10px 14px;font-weight:800;font-size:.95rem;">清除快取並重新載入</button>
+  <button type="button" class="btn on-alert" id="bootWatchdogBtn">清除快取並重新載入</button>
 </div>
 
 <dialog id="spendDialog" class="sheet" aria-labelledby="formTitle">
@@ -351,7 +351,7 @@
   </div>
 </dialog>
 
-<script type="module" src="./js/app.js?v=25"></script>
+<script type="module" src="./js/app.js?v=26"></script>
 <script defer src="./vendor/driver.js?v=23"></script>
 <script defer src="./js/tour.js?v=24"></script>
 <!-- Cloudflare Web Analytics --><script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "817449396b37448986f55bee8a07929f"}'></script><!-- End Cloudflare Web Analytics -->

@@ -67,6 +67,35 @@ main { max-width: 960px; margin: 0 auto; padding: 0 16px 40px; }
 .btn.small { padding: 4px 12px; min-height: 32px; font-size: 0.85rem; }
 .btn.ghost { background: transparent; }
 .btn.danger { color: var(--danger); }
+/* on the red boot-watchdog banner */
+.btn.on-alert { background: #fff; color: #7f1d1d; border: 0; border-radius: 10px; padding: 10px 14px; font-weight: 800; }
+/* icon buttons: .icon-btn + .round (dock) / .on-brand (on the green card) / .fab (scan) */
+.icon-btn {
+  appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  min-width: 40px; min-height: 40px; padding: 0 10px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--card); color: var(--text);
+  font: inherit; font-weight: 800; font-size: 1.1rem; cursor: pointer;
+}
+.icon-btn:hover { border-color: var(--brand); }
+.icon-btn:disabled { opacity: 0.35; cursor: default; }
+.icon-btn:focus-visible { outline: 3px solid rgba(34, 197, 94, 0.45); outline-offset: 2px; }
+.icon-btn.round { width: 48px; height: 48px; padding: 0; font-size: 1.3rem; }
+.icon-btn.on-brand {
+  width: 48px; height: 44px; padding: 0; flex: none; font-size: 1.05rem; line-height: 1;
+  border-color: rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.14); color: #fff;
+}
+.icon-btn.on-brand:hover { background: rgba(255, 255, 255, 0.26); }
+.icon-btn.on-brand:active { transform: scale(0.97); }
+.icon-btn.on-brand:focus-visible { outline-color: rgba(255, 255, 255, 0.6); }
+.icon-btn.fab {
+  width: 72px; height: 72px; padding: 0; border: 0; font-weight: 400; font-size: 2rem; line-height: 1;
+  background: var(--brand-strong); color: #fff;
+  box-shadow: 0 6px 18px rgba(20, 83, 45, 0.45), inset 0 -3px 0 rgba(0, 0, 0, 0.15);
+  transition: transform 0.12s;
+}
+.icon-btn.fab:hover { transform: scale(1.04); }
+.icon-btn.fab:active { transform: scale(0.96); }
+@media (prefers-color-scheme: dark) { .icon-btn.fab { color: #0b120c; } }
 .card {
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
   padding: 20px; margin-top: 20px;
