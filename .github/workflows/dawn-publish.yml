@@ -1,0 +1,30 @@
+# Dawn Publish: this site publishes the allowlist in _routes.json, not the whole repo.
+# Red = a repo-only file would be served, a site file is not on the allowlist, or the live site differs.
+# Fix: node dawn-publish.mjs sync . (https://dawnstudio.app/lib/dawn-publish/v1/dawn-publish.mjs)
+name: dawn-publish
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+  checks: read
+jobs:
+  dawn-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Shared tool
+        run: curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/dawn-publish.mjs" https://raw.githubusercontent.com/hectorchanht/dawn-studio/main/lib/dawn-publish/v1/dawn-publish.mjs
+      - name: No repo-only file is published, no site file is left out
+        run: node "$RUNNER_TEMP/dawn-publish.mjs" check .
+      - name: Preview - the same on this commit's Pages preview, before it reaches main
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node "$RUNNER_TEMP/dawn-publish.mjs" preview .
+      - name: Live - repo-only paths answer 404 and the site still answers
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+        run: node "$RUNNER_TEMP/dawn-publish.mjs" live . --wait=1200

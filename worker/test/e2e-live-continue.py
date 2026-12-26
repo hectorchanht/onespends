@@ -9,6 +9,7 @@ hash stored exactly as the lib stores it: sha256('session:'+token)),
 then exercises /me + the full sync cycle over HTTP and cleans up.
 """
 import json
+import os
 import secrets
 import subprocess
 import sys
@@ -18,7 +19,7 @@ import urllib.error
 import hashlib
 
 BASE = "https://onespends.dawnstudio.app"
-EMAIL = "f147259@gmail.com"
+EMAIL = os.environ["ONESPENDS_E2E_EMAIL"]  # the inbox that gets the one test mail
 UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
       "Content-Type": "application/json"}
 D1 = "/home/hatch/workspace/onespends-worker/tools/d1-sql.py"

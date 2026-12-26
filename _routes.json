@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "include": [
+    "/*"
+  ],
+  "exclude": [
+    "/",
+    "/404",
+    "/LICENSE",
+    "/NOTICE",
+    "/app",
+    "/app.css",
+    "/dawn-chrome.json",
+    "/favicon.ico",
+    "/favicon.svg",
+    "/guides",
+    "/icons/*",
+    "/js/*",
+    "/manifest.webmanifest",
+    "/robots.txt",
+    "/sitemap.xml",
+    "/styles.css",
+    "/sw.js",
+    "/tour",
+    "/value",
+    "/vendor/*"
+  ]
+}
