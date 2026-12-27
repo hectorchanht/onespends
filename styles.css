@@ -144,7 +144,9 @@ input, select {
 .value-list li:last-child { border-bottom: none; }
 .value-list .v-name { font-weight: 600; }
 .value-list .v-desc { color: var(--muted); display: block; font-weight: 400; font-size: 0.9rem; }
-.value-list .v-price { font-weight: 700; white-space: nowrap; }
+/* a long price wraps inside half the row; the text takes what is left (320px, conv-684) */
+.value-list li > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.value-list .v-price { font-weight: 700; flex: none; max-width: 50%; overflow-wrap: anywhere; }
 @media (max-width: 560px) {
   .hero h1 { font-size: 1.55rem; }
   .spend-row { flex-wrap: wrap; }
