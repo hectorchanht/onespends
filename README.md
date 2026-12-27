@@ -1,20 +1,22 @@
 # OneSpends
 
-All your spends in one place — just need a glance.
+**[繁體中文](README.md) | [English](README.en.md)**
 
-Local-first receipt OCR → dashboard. Live at https://onespends.dawnstudio.app
+所有支出集於一處，一眼看清。
 
-## Layout
+Local-first：收據 OCR → dashboard。線上版：https://onespends.dawnstudio.app
 
-- Site root = the static PWA exactly as deployed (no framework, no build step): landing `index.html`, app `app.html`, OCR + parser + sync client under `js/`, vendored offline OCR engines under `vendor/` (Tesseract + PP-OCRv5), tests under `tests/`.
-- `worker/` = the cloud-sync backend (Cloudflare Worker + D1): magic-link auth via `@dawn-studio/auth`, schema in `worker/schema.sql`, deploy via `worker/tools/deploy-worker.py`. See `worker/ARCHITECTURE.md`.
+## 結構
 
-## Deploy
+- Site root = 靜態 PWA，與部署版本完全一致（無 framework、無 build step）：landing `index.html`、app `app.html`，OCR、parser 及 sync client 在 `js/`，離線 OCR 引擎（Tesseract + PP-OCRv5）收於 `vendor/`，測試在 `tests/`。
+- `worker/` = 雲端同步 backend（Cloudflare Worker + D1）：以 `@dawn-studio/auth` 作 magic-link 登入，schema 在 `worker/schema.sql`，以 `worker/tools/deploy-worker.py` 部署。詳見 `worker/ARCHITECTURE.md`。
 
-Cloudflare Pages direct upload for the site + the Worker deploy script for the backend. Pushing this repo does **not** auto-deploy the live site.
+## 部署
 
-## Licence
+網站用 Cloudflare Pages direct upload，backend 用 Worker deploy script。Push 此 repo **不會**自動部署線上網站。
 
-This software is licensed under the PolyForm Noncommercial License 1.0.0 - see [LICENSE](LICENSE).
+## 授權
 
-Commercial or business use of this software requires the prior written acknowledgement of Dawn Studio.
+本軟件以 PolyForm Noncommercial License 1.0.0 授權，見 [LICENSE](LICENSE)。
+
+商業或業務用途須事先取得 Dawn Studio 書面確認。
