@@ -53,7 +53,7 @@
 .month-pill #monthLabel { overflow: hidden; text-overflow: ellipsis; }
 .month-chev { font-size: 0.72rem; color: var(--muted); flex: none; }
 .month-picker {
-  position: absolute; z-index: 80; top: calc(100% + 8px); right: 0;
+  position: absolute; z-index: 80; top: 0; left: 0; /* js/float.js places it */
   width: min(302px, calc(100vw - 24px));
   display: grid; gap: 12px; padding: 14px;
   background: var(--card); border: 1px solid var(--line); border-radius: 18px;
@@ -146,12 +146,6 @@
   .month-nav { flex: 1 1 auto; min-width: 0; }
   .month-pill { flex: 1 1 auto; min-width: 0; justify-content: center; padding: 8px 10px; font-size: 0.9rem; }
   .tour-btn, .settings-btn, .account-btn { min-width: 40px; min-height: 40px; padding: 0 6px; }
-  /* On a phone the picker is a full-width sheet pinned under the header —
-     anchored to the pill it would overflow one edge or the other. */
-  .month-picker {
-    position: fixed; left: 12px; right: 12px; width: auto;
-    top: max(68px, calc(env(safe-area-inset-top) + 60px));
-  }
 }
 
 /* ---------- layout ---------- */

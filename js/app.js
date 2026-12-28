@@ -4,6 +4,7 @@ import { parseReceiptText, parseCSV, parseJSON, parseHTML, filterNewRecords, CAT
 import { prepareDataSource, demoRecords } from "./seed.js";
 import { initStats, renderDashboardCharts, renderStats } from "./stats.js";
 import * as sync from "./sync.js";
+import { floatAt } from "./float.js";
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -54,10 +55,13 @@ function syncMonthUI() {
   monthLabel.textContent = label;
   monthPickerTitle.textContent = label;
 }
+let unfloatMonthPanel = () => {};
 function setMonthPanel(open) {
+  unfloatMonthPanel();
   monthPanel.hidden = !open;
   monthButton.setAttribute("aria-expanded", String(open));
   if (open) syncMonthUI();
+  unfloatMonthPanel = open ? floatAt(monthPanel, monthButton, "bottom-end") : () => {};
 }
 const previewBadge = $("#previewBadge");
 const form = $("#spendForm");
