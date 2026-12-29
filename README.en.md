@@ -13,7 +13,7 @@ Local-first receipt OCR → dashboard. Live at https://onespends.dawnstudio.app
 
 ## Deploy
 
-Cloudflare Pages direct upload for the site + the Worker deploy script for the backend. Pushing this repo does **not** auto-deploy the live site.
+The site: push to `main`, and Cloudflare Pages deploys it. Never direct-upload: that puts old files over the live site (it happened on 2026-12-28). The backend: the Worker deploy script.
 
 ## Licence
 

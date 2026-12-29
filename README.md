@@ -13,7 +13,7 @@ Local-first：收據 OCR → dashboard。線上版：https://onespends.dawnstudi
 
 ## 部署
 
-網站用 Cloudflare Pages direct upload，backend 用 Worker deploy script。Push 此 repo **不會**自動部署線上網站。
+網站：push 至 `main`，Cloudflare Pages 自動部署。切勿 direct upload：會以舊檔覆蓋線上網站（2026-12-28 曾發生）。Backend 用 Worker deploy script。
 
 ## 授權
 
