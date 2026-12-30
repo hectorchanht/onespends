@@ -7,7 +7,7 @@
 // change only by path/content, not by app release. HTML entries also
 // reference local css/js with a ?v=N query so a stale HTTP cache can
 // never pin an old entry file to an old module graph.
-const CACHE = "onespends-v31";
+const CACHE = "onespends-v32";
 const SHELL = [
   "./",
   "./index.html",
@@ -20,20 +20,20 @@ const SHELL = [
   "./guides.html",
   "./styles.css?v=25",
   "./vendor/driver.css?v=23",
-  "./app.css?v=28",
+  "./app.css?v=29",
   "./manifest.webmanifest",
   "./favicon.svg",
-  "./js/app.js?v=29",
+  "./js/app.js?v=30",
   "./vendor/driver.js?v=23",
   "./js/tour.js?v=24",
-  "./js/db.js",
-  "./js/parser.js?v=29",
-  "./js/seed.js",
-  "./js/stats.js",
-  "./js/seed-data.js",
-  "./js/sync.js",
-  "./js/sync-core.js",
-  "./js/float.js",
+  "./js/db.js?v=30",
+  "./js/parser.js?v=30",
+  "./js/seed.js?v=30",
+  "./js/stats.js?v=30",
+  "./js/seed-data.js?v=30",
+  "./js/sync.js?v=30",
+  "./js/sync-core.js?v=30",
+  "./js/float.js?v=30",
   "./vendor/floating-ui.js",
   "./icons/icon-192.png",
   "./icons/icon-512.png",

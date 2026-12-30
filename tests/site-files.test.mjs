@@ -73,11 +73,23 @@ await test("every module the app loads at start is in the offline shell", () => 
   assert.ok(seen.size > 5);
   assert.deepEqual([...seen].filter((p) => !have.has(p)), []);
 });
-await test("app.js and parser.js carry one version, so a cached old parser never meets a new app", () => {
-  const v = (f, re) => read(f).match(re)?.[1];
-  const page = v("app.html", /js\/app\.js\?v=(\d+)/);
-  assert.ok(page);
-  assert.deepEqual([v("js/app.js", /"\.\/parser\.js\?v=(\d+)"/), v("sw.js", /js\/app\.js\?v=(\d+)/), v("sw.js", /js\/parser\.js\?v=(\d+)/)], [page, page, page]);
+await test("every module the app loads carries the version of app.js, so a cached old one never meets a new app", () => {
+  const version = read("app.html").match(/js\/app\.js\?v=(\d+)/)?.[1];
+  assert.ok(version);
+  const seen = new Set(), wrong = [];
+  const walk = (file) => {
+    if (seen.has(file)) return; seen.add(file);
+    for (const [, name, query] of read("js/" + file).matchAll(/^[^/\n]*(?:\bfrom|\bimport\(|\bimport)\s*"\.\/([\w-]+\.js)([^"]*)"/gm)) {
+      if (query !== "?v=" + version) wrong.push(`${file} loads ${name}${query}`);
+      walk(name);
+    }
+  };
+  walk("app.js");
+  for (const f of ["db.js", "stats.js", "seed.js", "sync.js", "float.js", "ocr.js", "ppocr.js", "seed-data.js", "sync-core.js"]) assert.ok(seen.has(f), f);
+  assert.deepEqual(wrong, []);
+  const shell = loadWorker(page("")).shell.filter((e) => seen.has(e.match(/^\.\/js\/([\w-]+\.js)/)?.[1]));
+  assert.ok(shell.length > 5);
+  assert.deepEqual(shell.filter((e) => !e.endsWith(".js?v=" + version)), [], "sw.js");
 });
 await test("API calls and writes are left alone", async () => {
   const sw = loadWorker(page("x"));

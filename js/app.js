@@ -1,11 +1,12 @@
 // OneSpends — app logic for /app. All data lives in IndexedDB on this device.
-import { getAllSpends, addSpend, addManySpends, updateSpend, deleteSpend } from "./db.js";
-// ?v= as in app.html: browsers keep a file for 4 hours, and a new app.js with an old parser.js does not start.
-import { parseReceiptText, parseCSV, parseJSON, parseHTML, filterNewRecords, CATEGORIES, UNCATEGORISED } from "./parser.js?v=29";
-import { prepareDataSource, demoRecords } from "./seed.js";
-import { initStats, renderDashboardCharts, renderStats } from "./stats.js";
-import * as sync from "./sync.js";
-import { floatAt } from "./float.js";
+// Every import in js/ carries the ?v= of app.html: browsers keep a file for 4 hours, and a new app.js with an
+// old module does not start. One number for all, or db.js would load twice with two states.
+import { getAllSpends, addSpend, addManySpends, updateSpend, deleteSpend } from "./db.js?v=30";
+import { parseReceiptText, parseCSV, parseJSON, parseHTML, filterNewRecords, CATEGORIES, UNCATEGORISED } from "./parser.js?v=30";
+import { prepareDataSource, demoRecords } from "./seed.js?v=30";
+import { initStats, renderDashboardCharts, renderStats } from "./stats.js?v=30";
+import * as sync from "./sync.js?v=30";
+import { floatAt } from "./float.js?v=30";
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -549,7 +550,7 @@ $("#logoutBtn").addEventListener("click", async () => {
 
 // ----- settings (OCR engine + Tesseract 字庫） -----
 async function openSettings() {
-  const ocr = await import("./ocr.js");
+  const ocr = await import("./ocr.js?v=30");
   const engine = ocr.getEngine();
   document.querySelectorAll('input[name="ocrEngine"]').forEach((r) => { r.checked = r.value === engine; });
   const quality = ocr.getQuality();
@@ -576,13 +577,13 @@ $("#settingsBtn").addEventListener("click", () => { openSettings().catch(() => {
 document.querySelectorAll('input[name="ocrEngine"]').forEach((r) =>
   r.addEventListener("change", async () => {
     if (!r.checked) return;
-    const ocr = await import("./ocr.js");
+    const ocr = await import("./ocr.js?v=30");
     ocr.setEngine(r.value);
   }));
 document.querySelectorAll('input[name="ocrQuality"]').forEach((r) =>
   r.addEventListener("change", async () => {
     if (!r.checked) return;
-    const ocr = await import("./ocr.js");
+    const ocr = await import("./ocr.js?v=30");
     await ocr.setQuality(r.value);
   }));
 
@@ -606,7 +607,7 @@ $("#receiptFile").addEventListener("change", async (e) => {
   pct.textContent = "OCR…";
   let usedEngine = null;
   try {
-    const { ocrImage, getQuality, getEngine, isPpocrReady } = await import("./ocr.js");
+    const { ocrImage, getQuality, getEngine, isPpocrReady } = await import("./ocr.js?v=30");
     const text = await ocrImage(file, (p) => {
       bar.style.width = `${p}%`;
       pct.textContent = `${p}%`;
@@ -681,7 +682,7 @@ $("#ppRetryBtn").addEventListener("click", async () => {
   bar.style.width = "0%";
   pct.textContent = "PP-OCRv5…";
   try {
-    const { ocrWithPpocr } = await import("./ocr.js");
+    const { ocrWithPpocr } = await import("./ocr.js?v=30");
     const text = await ocrWithPpocr(lastScan.file, (p) => {
       bar.style.width = `${p}%`;
       pct.textContent = `${p}%`;
@@ -751,7 +752,7 @@ function setImportAsk(count) {
   importDialog.querySelectorAll("[data-import-pick]").forEach((el) => { el.hidden = ask; });
   $("#importCurrency").querySelector('[value="auto"]').disabled = ask;
   $("#importCurrency").value = ask ? "" : "auto";
-  $("#importAskText").textContent = ask ? `⚠️ 檔案有 ${count} 筆認唔到貨幣 — 請揀返佢哋用嘅貨幣，再撳匯入。` : "";
+  $("#importAskText").textContent = ask ? `⚠️ 檔案有 ${count} 筆認唔到貨幣 — 請揀返檔案用嘅貨幣，再撳匯入。` : "";
 }
 
 async function saveImport(format, rows, currency) {

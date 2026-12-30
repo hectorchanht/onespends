@@ -1,13 +1,16 @@
 // js/sync.js and js/db.js in headless Chrome (real IndexedDB and localStorage) against the real Worker,
 // with sign-in stubbed. Run: node tests/sync-engine.test.mjs
+import { readFileSync } from "node:fs";
 import { inChrome, realWorker, summary } from "./helpers.mjs";
 
 const { worker, newEnv } = await realWorker();
+// The same address as inside js/, so that the page and sync.js share one db.js.
+const version = readFileSync(new URL("../app.html", import.meta.url), "utf8").match(/js\/app\.js\?v=(\d+)/)[1];
 let env, puts, fail;
 async function onRequest(req, body) {
   const { pathname } = new URL(req.url, "http://x");
   if (pathname === "/device" || pathname === "/device/") return new Response(`<!DOCTYPE html><script type="module">
-    import * as db from "/js/db.js"; import * as sync from "/js/sync.js"; import * as seed from "/js/seed.js";
+    import * as db from "/js/db.js?v=${version}"; import * as sync from "/js/sync.js?v=${version}"; import * as seed from "/js/seed.js?v=${version}";
     Object.assign(window, { db, sync, seed, ready: true });</script>`, { headers: { "content-type": "text/html" } });
   if (pathname === "/ctl/reset") { env = await newEnv(); puts = []; fail = 0; return Response.json({}); }
   if (pathname === "/ctl/fail") { fail = Number(body); return Response.json({}); }
