@@ -15,6 +15,8 @@ Local-first：收據 OCR → dashboard。線上版：https://onespends.dawnstudi
 
 網站：push 至 `main`，Cloudflare Pages 自動部署。切勿 direct upload：會以舊檔覆蓋線上網站（2026-12-28 曾發生）。Backend 用 Worker deploy script。
 
+凡 deploy 涉及收據掃描，上線後執行 `scripts/live-scan.mjs`（`node scripts/live-scan.mjs`）：以真 OCR 掃描兩張自製收據，核對表格內容；用臨時 Chrome profile，不觸及真實記錄。
+
 ## 授權
 
 本軟件以 PolyForm Noncommercial License 1.0.0 授權，見 [LICENSE](LICENSE)。

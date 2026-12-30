@@ -15,6 +15,8 @@ Local-first receipt OCR → dashboard. Live at https://onespends.dawnstudio.app
 
 The site: push to `main`, and Cloudflare Pages deploys it. Never direct-upload: that puts old files over the live site (it happened on 2026-12-28). The backend: the Worker deploy script.
 
+After a deploy that touches receipt scanning, run `scripts/live-scan.mjs` (`node scripts/live-scan.mjs`): it scans two generated receipts with the real OCR and checks the form. It uses a throwaway Chrome profile, so no real records are touched.
+
 ## Licence
 
 This software is licensed under the PolyForm Noncommercial License 1.0.0 - see [LICENSE](LICENSE).
