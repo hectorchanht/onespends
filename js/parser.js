@@ -538,10 +538,12 @@ const DOMAIN_DENY_STEMS = new Set([
   "twitter", "tiktok", "youtube", "whatsapp", "wechat", "yelp", "tripadvisor",
   "total", "subtotal", "tel", "fax",
 ]);
+// "POWERED BY WWW.SISPOS.COM.MY": the address of the till's supplier.
+const SUPPLIER_CREDIT_RE = /\b(?:powered|developed|software|system|solution)s?\s+by\b(?:[^\n]*|[\s:]*)$/i;
 const DOMAIN_SURVEY_RE = /survey|feedback|review|^tell(?!us)/;
 
 // Web addresses printed on the receipt, in order: { stem, tld, hasWww,
-// printed }. The stem is the shop's name above the TLD. OCR spacing around
+// supplier, printed }. The stem is the shop's name above the TLD. OCR spacing around
 // the dots is tolerated ("www . partsource . ca"); `printed` marks the ones
 // that can only be an address, not two words around a full stop.
 function printedDomains(text) {
@@ -559,7 +561,8 @@ function printedDomains(text) {
     if (!stem || stem.length < 3 || /^\d+$/.test(stem)) continue;
     if (DOMAIN_DENY_STEMS.has(stem) || DOMAIN_SURVEY_RE.test(stem)) continue;
     const hasWww = !!m[1];
-    out.push({ stem, tld, hasWww, printed: hasWww || (!/\s/.test(m[2]) && DOMAIN_PLAIN_TLDS.has(tld)) });
+    const supplier = SUPPLIER_CREDIT_RE.test(text.slice(0, m.index));
+    out.push({ stem, tld, hasWww, supplier, printed: hasWww || (!/\s/.test(m[2]) && DOMAIN_PLAIN_TLDS.has(tld)) });
   }
   return out;
 }
@@ -568,7 +571,8 @@ function printedDomains(text) {
 // chain dictionary (exact or fuzzy), the canonical chain name is used
 // (partsource.ca → "Partsource").
 function vendorFromDomains(domains) {
-  const pick = domains.find((c) => c.hasWww) || domains[0];
+  const shops = domains.filter((c) => !c.supplier);
+  const pick = shops.find((c) => c.hasWww) || shops[0];
   if (!pick) return null;
   const display = pick.stem.split("-").filter(Boolean)
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
@@ -589,6 +593,37 @@ function lineAgrees(line, domains) {
     const s = foldName(stem);
     return name.includes(s) || (name.length >= 4 && s.includes(name));
   });
+}
+
+// Print that is readable but names no shop: a document heading, or a slogan
+// or greeting ("Your Best Price", "WELCOME TO THE FAMILY").
+const HEADING_WORDS_RE = /^(?:(?:tax|sales?|cash|official|original|duplicate|customer|merchant|guest|copy|simplified|invoice|receipt|bill|check|order)\b[\s.:*-]*)+$/i;
+const SLOGAN_RE = /\b(?:your|our|welcome|thank|thanks)\b|歡迎|多謝|謝謝/i;
+
+// The line is a misreading of the address: some run of its words is at most
+// a third of the letters away ("MQUNTRIN HART" and mountainmart.ca).
+function lineMisreads(line, domains) {
+  const words = line.split(/\s+/).map(foldOcrName).filter(Boolean);
+  return domains.some(({ stem }) => {
+    const s = foldOcrName(stem);
+    for (let i = 0; i < words.length; i++) {
+      for (let j = i + 1; j <= words.length; j++) {
+        if (levenshtein(words.slice(i, j).join(""), s) * 3 <= s.length) return true;
+      }
+    }
+    return false;
+  });
+}
+
+// Whether the address names the shop rather than the top line. A readable
+// name that has nothing in common with the address stays: the address is then
+// often the till supplier's or a survey page's. The address wins when the
+// line is no name, is a misreading of it, or when the header repeats it.
+function addressNamesShop(line, header, domains) {
+  if (HEADING_WORDS_RE.test(line) || SLOGAN_RE.test(line)) return true;
+  if (/[a-z]\d[a-z]/i.test(line)) return true; // a digit inside a word is a misreading
+  return [line, ...header.filter((l) => !printedDomains(l).length)]
+    .some((l) => lineAgrees(l, domains) || lineMisreads(l, domains));
 }
 
 // --- category suggestion (round 5). Hector: "classification seem always
@@ -794,13 +829,15 @@ export function parseReceiptText(text) {
   // Vendor precedence (owner's rule 2026-10-26: the name comes from the web
   // address printed on the receipt, not from the OCR of the logo). The top
   // line is kept when it names the same shop, because it has the shop's own
-  // spelling. With no address, a sane top line stays (with the round-4 fuzzy
+  // spelling, and when it is readable and the address has nothing to do with
+  // it (addressNamesShop). With no address, a sane top line stays (with the round-4 fuzzy
   // canonicalisation); a garbage or missing one is never served raw: a chain
   // identity recovered from the line wins, then a loosely read domain, else
   // null — the confirm form leaves the field blank.
-  const domains = printedDomains(text).filter((d) => d.printed);
+  const domains = printedDomains(text).filter((d) => d.printed && !d.supplier);
   const sane = !!pickedLine && isSaneVendorName(pickedLine);
-  if (domains.length && !(sane && lineAgrees(pickedLine, domains))) {
+  if (domains.length && !(sane && (lineAgrees(pickedLine, domains) ||
+      !addressNamesShop(pickedLine, lines.slice(vendorIdx + 1, vendorIdx + 5), domains)))) {
     result.vendor = vendorFromDomains(domains);
   } else if (sane) {
     result.vendor = canonicalVendor(pickedLine, lines, vendorIdx);

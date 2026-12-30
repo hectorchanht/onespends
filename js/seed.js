@@ -3,8 +3,8 @@
 //                and flag localStorage 'onespends_demo'='1'.
 // /app (normal) → if the demo flag is set, delete the demo database and clear the flag.
 // The user's real database ("onespends") is never read or written in demo mode.
-import { SEED_SPENDS } from "./seed-data.js?v=31";
-import { useDatabase, deleteDatabase, clearAllSpends, addManySpends, DEFAULT_DB } from "./db.js?v=31";
+import { SEED_SPENDS } from "./seed-data.js?v=32";
+import { useDatabase, deleteDatabase, clearAllSpends, addManySpends, DEFAULT_DB } from "./db.js?v=32";
 
 const FLAG = "onespends_demo";
 export const DEMO_DB = "onespends-demo";
