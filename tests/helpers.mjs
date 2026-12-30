@@ -46,12 +46,49 @@ export async function realWorker() {
 
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png" };
 
-// Runs `cases` (a function that is given `it` and returns nothing) in a page served from the repo root.
-// `it(name, fn)` and `it.known(name, fn)` report back as tests here. `onRequest(req, body)` may answer first.
-export async function inChrome(cases, onRequest = () => null) {
+// Opens a page served from the repo root in headless Chrome, runs `script` in it, and returns the JSON the script
+// posts to /result. `onRequest(req, body)` may answer a request first.
+export async function chromeResult(script, onRequest = () => null) {
   const chrome = [process.env.CHROME_PATH, "/usr/bin/google-chrome", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find((p) => p && existsSync(p));
   assert.ok(chrome, "Chrome not found: set CHROME_PATH");
   const root = fileURLToPath(new URL("..", import.meta.url));
+  let done;
+  const result = new Promise((r) => { done = r; });
+  const server = createServer(async (req, res) => {
+    const chunks = []; for await (const c of req) chunks.push(c);
+    const body = Buffer.concat(chunks).toString();
+    const path = new URL(req.url, "http://x").pathname;
+    if (path === "/result") { res.end(); return done(JSON.parse(body)); }
+    if (path === "/probe") { res.setHeader("content-type", "text/html"); return res.end(`<!DOCTYPE html><meta charset="utf-8"><body><script>${script}</script>`); }
+    const answer = await onRequest(req, body);
+    if (answer) {
+      res.writeHead(answer.status, Object.fromEntries(answer.headers));
+      return res.end(Buffer.from(await answer.arrayBuffer()));
+    }
+    const file = join(root, path);
+    // no service worker here: it would stand between the page and this server
+    if (path === "/sw.js" || !existsSync(file) || !TYPES[extname(file)]) { res.statusCode = 404; return res.end(); }
+    res.setHeader("content-type", TYPES[extname(file)]);
+    res.end(readFileSync(file));
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const dir = mkdtempSync(join(tmpdir(), "onespends-test-"));
+  const browser = spawn(chrome, ["--headless=new", "--no-sandbox", "--disable-gpu", "--no-first-run", "--window-size=1400,900", "--remote-debugging-port=0",
+    "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1", `--user-data-dir=${dir}`, `http://127.0.0.1:${server.address().port}/probe`], { stdio: "ignore" });
+  const exited = new Promise((r) => browser.on("exit", r));
+  let timer;
+  try {
+    return await Promise.race([result, new Promise((_, rej) => { timer = setTimeout(() => rej(new Error("no result from Chrome in 90 s")), 90000); })]);
+  } finally {
+    clearTimeout(timer); browser.kill(); await exited;
+    server.closeAllConnections(); server.close();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+}
+
+// Runs `cases` (a function that is given `it` and returns nothing) in a page served from the repo root.
+// `it(name, fn)` and `it.known(name, fn)` report back as tests here. `onRequest(req, body)` may answer first.
+export async function inChrome(cases, onRequest = () => null) {
   const page = async (run) => {
     class Mismatch extends Error {}
     const results = [];
@@ -74,38 +111,7 @@ export async function inChrome(cases, onRequest = () => null) {
     try { await run(it); } catch (e) { crash = String(e.stack || e); }
     await fetch("/result", { method: "POST", body: JSON.stringify({ results, crash }) });
   };
-  let done;
-  const result = new Promise((r) => { done = r; });
-  const server = createServer(async (req, res) => {
-    const chunks = []; for await (const c of req) chunks.push(c);
-    const body = Buffer.concat(chunks).toString();
-    const path = new URL(req.url, "http://x").pathname;
-    if (path === "/result") { res.end(); return done(JSON.parse(body)); }
-    if (path === "/probe") { res.setHeader("content-type", "text/html"); return res.end(`<!DOCTYPE html><meta charset="utf-8"><body><script>(${page})(${cases})</script>`); }
-    const answer = await onRequest(req, body);
-    if (answer) {
-      res.writeHead(answer.status, Object.fromEntries(answer.headers));
-      return res.end(Buffer.from(await answer.arrayBuffer()));
-    }
-    const file = join(root, path);
-    // no service worker here: it would stand between the page and this server
-    if (path === "/sw.js" || !existsSync(file) || !TYPES[extname(file)]) { res.statusCode = 404; return res.end(); }
-    res.setHeader("content-type", TYPES[extname(file)]);
-    res.end(readFileSync(file));
-  });
-  await new Promise((r) => server.listen(0, "127.0.0.1", r));
-  const dir = mkdtempSync(join(tmpdir(), "onespends-test-"));
-  const browser = spawn(chrome, ["--headless=new", "--no-sandbox", "--disable-gpu", "--no-first-run", "--window-size=1400,900", "--remote-debugging-port=0",
-    "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1", `--user-data-dir=${dir}`, `http://127.0.0.1:${server.address().port}/probe`], { stdio: "ignore" });
-  const exited = new Promise((r) => browser.on("exit", r));
-  let timer, got;
-  try {
-    got = await Promise.race([result, new Promise((_, rej) => { timer = setTimeout(() => rej(new Error("no result from Chrome in 90 s")), 90000); })]);
-  } finally {
-    clearTimeout(timer); browser.kill(); await exited;
-    server.closeAllConnections(); server.close();
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-  }
+  const got = await chromeResult(`(${page})(${cases})`, onRequest);
   assert.ok(!got.crash, got.crash);
   assert.ok(got.results.length, "no case ran");
   for (const r of got.results) {
