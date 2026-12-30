@@ -76,7 +76,7 @@ footer.dawn-footer[data-dawn-chrome]{margin-top:48px;padding-top:26px;padding-bo
       <li><strong>HTML</strong> — 平台冇匯出功能嗰陣，將訂單記錄頁面成個存落嚟就得（下面 Buyee、Jauce 就係咁做）。</li>
     </ul>
     <p>三種檔案都係<strong>喺你部裝置嘅瀏覽器入面解析</strong>，檔案唔會上載去任何 server。匯入嗰陣，OneSpends 會按「日期 + 金額 + 商戶」跳過重複記錄，匯完會話你知新增咗幾多筆、跳過咗幾多筆。</p>
-    <p>如果檔案入面冇寫明貨幣，匯入之前可以喺 App 撳 ⬆ 匯入，喺「匯入貨幣」度揀定（例如日本平台揀 JPY）；揀「自動」嘅話，HTML 匯入預設當日圓，CSV / JSON 預設當港幣。</p>
+    <p>如果檔案入面冇寫明貨幣，匯入之前可以喺 App 撳 ⬆ 匯入，喺「匯入貨幣」度揀定（例如日本平台揀 JPY）；揀「自動」嘅話，有記錄認唔到貨幣，App 會先問你用邊隻，揀咗先會匯入，唔會自己估。</p>
   </section>
 
   <section class="card">
@@ -86,7 +86,7 @@ footer.dawn-footer[data-dawn-chrome]{margin-top:48px;padding-top:26px;padding-bo
       <li>喺訂單記錄頁面撳 <strong>Ctrl+S</strong>（Mac 係 <strong>Cmd+S</strong>），將成個網頁<strong>另存為 HTML 檔</strong>（儲存格式揀「網頁」嗰種就得）。</li>
       <li>如果記錄有<strong>分頁</strong>，逐頁開、逐頁重複上一步存檔 — 一頁一個 HTML 檔。</li>
       <li>返嚟 OneSpends 主頁，撳「<strong>⬆ 匯入檔案</strong>」，揀返啱啱存落嚟嘅 .html 檔（有幾多個分頁檔就匯入幾多次）。</li>
-      <li>匯入之前，將「匯入貨幣」揀做 <strong>JPY</strong>（或者用「自動」，HTML 預設都係日圓）。</li>
+      <li>匯入之前，將「匯入貨幣」揀做 <strong>JPY</strong>（冇揀嘅話，遇到冇寫貨幣嘅記錄，App 會問你）。</li>
       <li>睇下匯入結果訊息，再去 dashboard 核對金額同商品名。</li>
     </ol>
     <p class="note">老實講：Buyee 冇提供一鍵將訂單記錄匯出做 CSV / JSON 嘅掣，所以先要用「儲存網頁」呢招。頁面上面嘅金額係日圓。</p>
@@ -99,7 +99,7 @@ footer.dawn-footer[data-dawn-chrome]{margin-top:48px;padding-top:26px;padding-bo
       <li>喺記錄頁面撳 <strong>Ctrl+S</strong>（Mac 係 <strong>Cmd+S</strong>），將成個網頁<strong>另存為 HTML 檔</strong>。</li>
       <li>如果記錄有<strong>分頁</strong>，逐頁開、逐頁重複上一步存檔。</li>
       <li>返嚟 OneSpends 主頁，撳「<strong>⬆ 匯入檔案</strong>」，揀返個 .html 檔。</li>
-      <li>匯入之前，將「匯入貨幣」揀做 <strong>JPY</strong>（或者用「自動」，HTML 預設都係日圓）。</li>
+      <li>匯入之前，將「匯入貨幣」揀做 <strong>JPY</strong>（冇揀嘅話，遇到冇寫貨幣嘅記錄，App 會問你）。</li>
       <li>睇下匯入結果訊息，再去 dashboard 核對 — OneSpends 會認頁面表格入面嘅日付、商品名同落札価格。</li>
     </ol>
     <p class="note">老實講：Jauce 一樣冇一鍵匯出訂單記錄做 CSV / JSON 嘅掣，所以要用「儲存網頁」呢招。頁面上面嘅金額係日圓。</p>
@@ -112,7 +112,7 @@ footer.dawn-footer[data-dawn-chrome]{margin-top:48px;padding-top:26px;padding-bo
       <li><strong>日期</strong>：日期 / date / 日付</li>
       <li><strong>金額</strong>：金額 / amount / 価格 / 合計 / 落札価格</li>
       <li><strong>商戶</strong>：商戶 / vendor / 商品 / 商品名 / description</li>
-      <li><strong>幣別</strong>：幣別 / currency / 通貨（寫 ¥ 或 円 會當日圓、HK$ 當港幣、NT$ 當台幣、US$ 當美金）</li>
+      <li><strong>幣別</strong>：幣別 / currency / 通貨（寫 ¥ 或 円 會當日圓、HK$ 當港幣、NT$ 當台幣、US$ 當美金、S$ 當新加坡元、RM 當令吉、A$ 當澳元、MOP$ 當澳門元）</li>
     </ul>
     <p>JSON 檔都一樣：一個訂單一個 object，欄位名用上面嗰啲（或者 orderDate、price、title 呢啲常見名）就認到；成個檔係一個 array，或者用 orders / items / results 包住個 array 都得。</p>
   </section>

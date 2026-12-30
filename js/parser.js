@@ -916,7 +916,7 @@ export function parseCSV(text) {
         date: parseDateString(r[header.date]),
         vendor: (r[header.vendor] ?? "").trim(),
         amount: cleanAmount(r[header.amount]),
-        currency: cleanCurrency(r[header.currency]), // null when undetected — caller applies fallback
+        currency: cleanCurrency(r[header.currency]), // null when undetected — the import dialog asks
         category: (r[header.category] ?? "").trim(),
         note: (r[header.note] ?? "").trim(),
       };
@@ -926,7 +926,7 @@ export function parseCSV(text) {
         date: parseDateString(r[0]),
         vendor: (r[1] ?? "").trim(),
         amount: cleanAmount(r[2]),
-        currency: cleanCurrency(r[3]), // null when undetected — caller applies fallback
+        currency: cleanCurrency(r[3]), // null when undetected — the import dialog asks
         category: cleanCurrency(r[3]) ? (r[4] ?? "").trim() : (r[3] ?? "").trim(),
         note: "",
       };
@@ -1002,7 +1002,7 @@ export function parseJSON(text) {
       date,
       vendor: (vendor || "（未命名）").slice(0, 60),
       amount,
-      currency, // null when undetected — caller applies fallback
+      currency, // null when undetected — the import dialog asks
       category: null, // the file does not say
       note: "",
     });
@@ -1085,7 +1085,7 @@ function parseHTMLTables(html) {
       date,
       vendor: (vendorRaw || "（未命名）").slice(0, 60),
       amount,
-      currency, // null when undetected — caller applies fallback (JPY for HTML)
+      currency, // null when undetected — the import dialog asks
       category: null, // the file does not say
       note: "",
     });

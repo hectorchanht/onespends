@@ -439,6 +439,10 @@ dialog.sheet .form-actions { flex-wrap: wrap; }
 .import-body { display: flex; flex-direction: column; gap: 14px; align-items: stretch; }
 .import-body .field { display: flex; flex-direction: column; gap: 6px; font-weight: 700; }
 .import-body .file-pick { justify-content: center; width: 52px; padding-left: 0; padding-right: 0; flex: none; }
+.import-body [hidden] { display: none; }
+.import-ask { display: flex; flex-direction: column; gap: 14px; }
+.import-ask p { margin: 0; }
+.import-ask .btn { justify-content: center; }
 .hint { color: var(--muted); font-size: 0.85rem; font-weight: 600; }
 @media (max-width: 640px) {
   dialog.sheet {

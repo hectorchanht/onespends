@@ -741,12 +741,37 @@ function detectImportFormat(name, text) {
 
 $("#csvImportButton").addEventListener("click", () => openDialog(importDialog));
 
+// A row without a currency is never given one by the app: the dialog asks, and
+// nothing is saved until the user has picked.
+let pendingImport = null; // { format, rows } while the dialog asks
+
+function setImportAsk(count) {
+  const ask = count > 0;
+  $("#importAsk").hidden = !ask;
+  importDialog.querySelectorAll("[data-import-pick]").forEach((el) => { el.hidden = ask; });
+  $("#importCurrency").querySelector('[value="auto"]').disabled = ask;
+  $("#importCurrency").value = ask ? "" : "auto";
+  $("#importAskText").textContent = ask ? `⚠️ 檔案有 ${count} 筆認唔到貨幣 — 請揀返佢哋用嘅貨幣，再撳匯入。` : "";
+}
+
+async function saveImport(format, rows, currency) {
+  const { toAdd, skipped } = filterNewRecords(spends, rows);
+  if (toAdd.length) {
+    await addManySpends(toAdd.map((r) => ({
+      ...r, currency: r.currency || currency, category: r.category || UNCATEGORISED, source: format,
+    })));
+    await refresh();
+  }
+  setStatus(`${format.toUpperCase()} 匯入：新增 ${toAdd.length} 筆，跳過 ${skipped} 筆重複。`);
+}
+
 $("#csvFile").addEventListener("change", async (e) => {
   const file = e.target.files?.[0];
   e.target.value = "";
   if (!file) return;
   if (previewGuard()) return;
-  closeDialog(importDialog);
+  const picked = $("#importCurrency").value;
+  const currency = picked === "auto" ? null : picked;
   try {
     const text = await file.text();
     const format = detectImportFormat(file.name, text);
@@ -754,27 +779,41 @@ $("#csvFile").addEventListener("change", async (e) => {
     if (format === "json") rows = parseJSON(text);
     else if (format === "html") rows = parseHTML(text);
     else rows = parseCSV(text);
-    const label = format.toUpperCase();
-    if (!rows.length) { setStatus(`${label} 入面搵唔到有效記錄（要日期 + 金額）。`, true); return; }
-    // currency resolution: row's own value → UI override → format default
-    // (HTML imports are saved Japanese order pages → JPY; CSV/JSON → HKD)
-    const overrideSel = $("#importCurrency")?.value;
-    const override = overrideSel && overrideSel !== "auto" ? overrideSel : null;
-    const fallback = format === "html" ? "JPY" : "HKD";
-    const resolved = rows.map((r) => ({
-      ...r,
-      currency: r.currency || override || fallback,
-      category: r.category || UNCATEGORISED,
-    }));
-    const { toAdd, skipped } = filterNewRecords(spends, resolved);
-    if (toAdd.length) {
-      await addManySpends(toAdd.map((r) => ({ ...r, source: format })));
-      await refresh();
+    // Only rows that would be added count: a repeated file needs no answer.
+    const unknown = currency ? 0 : filterNewRecords(spends, rows).toAdd.filter((r) => !r.currency).length;
+    if (unknown) {
+      pendingImport = { format, rows };
+      setImportAsk(unknown);
+      openDialog(importDialog);
+      $("#importCurrency").focus();
+      return;
     }
-    setStatus(`${label} 匯入：新增 ${toAdd.length} 筆，跳過 ${skipped} 筆重複。`);
+    closeDialog(importDialog);
+    if (!rows.length) { setStatus(`${format.toUpperCase()} 入面搵唔到有效記錄（要日期 + 金額）。`, true); return; }
+    await saveImport(format, rows, currency);
+  } catch (err) {
+    closeDialog(importDialog);
+    setStatus("匯入失敗：" + (err.message || err), true);
+  }
+});
+
+$("#importConfirm").addEventListener("click", async () => {
+  if (!pendingImport || !$("#importCurrency").reportValidity()) return;
+  const { format, rows } = pendingImport;
+  const currency = $("#importCurrency").value;
+  pendingImport = null; // a second click has nothing left to import
+  closeDialog(importDialog);
+  try {
+    await saveImport(format, rows, currency);
   } catch (err) {
     setStatus("匯入失敗：" + (err.message || err), true);
   }
+});
+
+importDialog.addEventListener("close", () => {
+  if (pendingImport) setStatus("未有匯入任何記錄 — 未揀貨幣。");
+  pendingImport = null;
+  setImportAsk(0);
 });
 
 // ----- CSV export -----

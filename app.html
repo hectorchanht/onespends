@@ -259,7 +259,8 @@
   </div>
   <div class="import-body">
     <label class="field">匯入貨幣
-      <select id="importCurrency">
+      <select id="importCurrency" required aria-describedby="importAskText">
+        <option value="" disabled hidden>揀貨幣</option>
         <option value="auto" selected>自動</option>
         <option value="JPY">JPY 日圓</option>
         <option value="HKD">HKD 港幣</option>
@@ -275,10 +276,14 @@
         <option value="MOP">MOP 澳門元</option>
       </select>
     </label>
-    <span class="hint">CSV · JSON · HTML</span>
-    <label class="btn primary file-pick" for="csvFile" role="button" tabindex="0" aria-label="揀檔案" title="揀檔案"><span aria-hidden="true">⬆</span></label>
+    <div id="importAsk" class="import-ask" hidden>
+      <p class="hint" id="importAskText" role="status"></p>
+      <button type="button" class="btn primary" id="importConfirm">匯入</button>
+    </div>
+    <span class="hint" data-import-pick>CSV · JSON · HTML</span>
+    <label class="btn primary file-pick" data-import-pick for="csvFile" role="button" tabindex="0" aria-label="揀檔案" title="揀檔案"><span aria-hidden="true">⬆</span></label>
     <input type="file" id="csvFile" accept=".csv,.json,.html,.htm,text/csv,application/json,text/html" hidden>
-    <a class="hint" href="./guides">匯入教學 ↗</a>
+    <a class="hint" data-import-pick href="./guides">匯入教學 ↗</a>
   </div>
 </dialog>
 
