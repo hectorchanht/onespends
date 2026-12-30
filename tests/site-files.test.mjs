@@ -73,6 +73,12 @@ await test("every module the app loads at start is in the offline shell", () => 
   assert.ok(seen.size > 5);
   assert.deepEqual([...seen].filter((p) => !have.has(p)), []);
 });
+await test("app.js and parser.js carry one version, so a cached old parser never meets a new app", () => {
+  const v = (f, re) => read(f).match(re)?.[1];
+  const page = v("app.html", /js\/app\.js\?v=(\d+)/);
+  assert.ok(page);
+  assert.deepEqual([v("js/app.js", /"\.\/parser\.js\?v=(\d+)"/), v("sw.js", /js\/app\.js\?v=(\d+)/), v("sw.js", /js\/parser\.js\?v=(\d+)/)], [page, page, page]);
+});
 await test("API calls and writes are left alone", async () => {
   const sw = loadWorker(page("x"));
   assert.equal(await sw.get("/api/sync?since=0"), undefined);

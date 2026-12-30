@@ -1,6 +1,7 @@
 // OneSpends — app logic for /app. All data lives in IndexedDB on this device.
 import { getAllSpends, addSpend, addManySpends, updateSpend, deleteSpend } from "./db.js";
-import { parseReceiptText, parseCSV, parseJSON, parseHTML, filterNewRecords, CATEGORIES, UNCATEGORISED } from "./parser.js";
+// ?v= as in app.html: browsers keep a file for 4 hours, and a new app.js with an old parser.js does not start.
+import { parseReceiptText, parseCSV, parseJSON, parseHTML, filterNewRecords, CATEGORIES, UNCATEGORISED } from "./parser.js?v=29";
 import { prepareDataSource, demoRecords } from "./seed.js";
 import { initStats, renderDashboardCharts, renderStats } from "./stats.js";
 import * as sync from "./sync.js";
