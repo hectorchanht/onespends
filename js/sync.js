@@ -20,8 +20,8 @@ import {
   setChangeHook,
   currentDatabase,
   DEFAULT_DB,
-} from "./db.js?v=30";
-import { planPush, planApply, recordUpdatedAt } from "./sync-core.js?v=30";
+} from "./db.js?v=31";
+import { planPush, planApply, recordUpdatedAt } from "./sync-core.js?v=31";
 
 const STATE_KEY = "onespends_sync_state"; // { email, cursor, synced: {id: updatedAt} }
 const ACCOUNT_KEY = "onespends_account"; // cached /me for instant UI paint

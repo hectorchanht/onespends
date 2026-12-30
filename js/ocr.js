@@ -145,7 +145,7 @@ async function runPpocr(file, onProgress, hooks) {
   if (!isPpocrReady() && hooks && typeof hooks.onDownload === "function") {
     hooks.onDownload(PPOCR_DOWNLOAD_MB);
   }
-  const { recognizeReceiptImage } = await import("./ppocr.js?v=30");
+  const { recognizeReceiptImage } = await import("./ppocr.js?v=31");
   return recognizeReceiptImage(file, onProgress);
 }
 

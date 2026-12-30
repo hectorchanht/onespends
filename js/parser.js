@@ -282,6 +282,14 @@ const LOC_NEAR_RES = [
   [/\bPte\.?\s*Ltd\b/i, "SGD"],
   [place("Malaysia|Kuala Lumpur"), "MYR"],
   [/\bSdn\.?\s*Bhd\b/i, "MYR"],
+  // Address words and states: most Malaysian receipts print neither the country
+  // nor RM (ICDAR 2019 SROIE), and their GST must not make them Canadian.
+  [/\b(?:Jalan|Jln|Selangor|Johor|Sarawak|Sabah|Melaka|Shah Alam|Petaling Jaya|Pulau Pinang)\b/i, "MYR"],
+  [/\bGST\b[^\n]*?(?<!\d)00\d{10}(?!\d)/i, "MYR"], // a Malaysian GST number has 12 digits
+  [/\.com\.sg\b/i, "SGD"],
+  [/\.com\.my\b/i, "MYR"],
+  [/\.com\.au\b/i, "AUD"],
+  [/\.com\.mo\b/i, "MOP"],
   [place("Australia"), "AUD"],
   [/\bABN\b\D{0,6}\d{2}\s?\d{3}/i, "AUD"],
   [place("Macau|Macao"), "MOP"],
@@ -290,7 +298,9 @@ const LOC_NEAR_RES = [
 const NEAR_TLD_CURRENCY = { sg: "SGD", my: "MYR", au: "AUD", mo: "MOP" };
 // Signs of these countries that do not settle which one, and countries whose
 // currency the app does not have: the labels below must not claim them.
-const LOC_OTHER_RE = /\bSingapore\b|\bMalaysia\b|\bRM\s*\d[\d,]*\.\d{2}|\bAustralia\b|\bABN\b|(?<![A-Z])[SA]\$|\.com\.(?:sg|my|au|mo)\b|澳門|\bNew Zealand\b|[₩฿]/i;
+const LOC_OTHER_RE = /\bSingapore\b|\bMalaysia\b|\bRM\s*\d[\d,]*\.\d{2}|\bAustralia\b|\bABN\b|(?<![A-Z])[SA]\$|澳門|\bNew Zealand\b|[₩฿]/i;
+// Canada's GST is 5%. A GST line with another rate is from one of the many other countries that have a GST.
+const FOREIGN_GST_RE = /^(?![^\n]*\b[PHQ]ST\b)[^\n]*?(?:\bGST\b[^\n%]{0,12}?(?<![\d.])(?:[6-9]|1[05])(?:\.0+)?\s*%|(?<![\d.])(?:[6-9]|1[05])(?:\.0+)?\s*%[^\n%]{0,12}?\bGST\b)/im;
 // Labels that name a country only once the ones above are ruled out.
 const LOC_LABEL_RES = [
   // Canadian sales tax. (The trailing guard is "not a letter", not \b: OCR
@@ -331,7 +341,7 @@ export function detectLocationCurrency(text) {
     ...domains.map((d) => NEAR_TLD_CURRENCY[d.tld]).filter(Boolean),
   ]);
   if (near.size === 1 && !/\bNew Zealand\b/i.test(text)) return { code: [...near][0], tier: "strong" };
-  if (near.size || LOC_OTHER_RE.test(text)) return null;
+  if (near.size || LOC_OTHER_RE.test(text) || FOREIGN_GST_RE.test(text)) return null;
   const label = find(LOC_LABEL_RES);
   if (label) return { code: label, tier: "strong" };
   const medium = find(LOC_MEDIUM_RES) || domains.map((d) => TLD_CURRENCY[d.tld]).find(Boolean);
@@ -514,7 +524,7 @@ const DOMAIN_TLDS = new Set([
 ]);
 // Endings that are trusted without "www": the rest are also ordinary words
 // or abbreviations that OCR glues to a full stop ("Thanks.It").
-const DOMAIN_PLAIN_TLDS = new Set(["com", "net", "org", "ca", "hk", "jp", "tw", "uk", "cn", "sg"]);
+const DOMAIN_PLAIN_TLDS = new Set(["com", "net", "org", "ca", "hk", "jp", "tw", "uk", "cn"]);
 const DOMAIN_SECOND_LEVEL = new Set([
   "com.hk", "com.tw", "com.cn", "co.jp", "co.uk", "com.au", "com.sg", "com.my", "com.mo",
 ]);
@@ -528,7 +538,7 @@ const DOMAIN_DENY_STEMS = new Set([
   "twitter", "tiktok", "youtube", "whatsapp", "wechat", "yelp", "tripadvisor",
   "total", "subtotal", "tel", "fax",
 ]);
-const DOMAIN_SURVEY_RE = /survey|feedback|review/;
+const DOMAIN_SURVEY_RE = /survey|feedback|review|^tell(?!us)/;
 
 // Web addresses printed on the receipt, in order: { stem, tld, hasWww,
 // printed }. The stem is the shop's name above the TLD. OCR spacing around
@@ -541,8 +551,7 @@ function printedDomains(text) {
     const parts = m[2].toLowerCase().replace(/\s+/g, "").split(".");
     const tld = parts[parts.length - 1];
     let stem = null;
-    const twoPart = DOMAIN_SECOND_LEVEL.has(parts.slice(-2).join(".")) && parts.length >= 3;
-    if (twoPart) {
+    if (DOMAIN_SECOND_LEVEL.has(parts.slice(-2).join(".")) && parts.length >= 3) {
       stem = parts[parts.length - 3];
     } else if (DOMAIN_TLDS.has(tld)) {
       stem = parts[parts.length - 2];
@@ -550,7 +559,7 @@ function printedDomains(text) {
     if (!stem || stem.length < 3 || /^\d+$/.test(stem)) continue;
     if (DOMAIN_DENY_STEMS.has(stem) || DOMAIN_SURVEY_RE.test(stem)) continue;
     const hasWww = !!m[1];
-    out.push({ stem, tld, hasWww, printed: hasWww || (!/\s/.test(m[2]) && (twoPart || DOMAIN_PLAIN_TLDS.has(tld))) });
+    out.push({ stem, tld, hasWww, printed: hasWww || (!/\s/.test(m[2]) && DOMAIN_PLAIN_TLDS.has(tld)) });
   }
   return out;
 }

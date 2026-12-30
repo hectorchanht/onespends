@@ -22,6 +22,9 @@ for (const [what, want, lines] of [
   ["Malaysian company with GST", "MYR", ["LIGHTROOM GALLERY SDN BHD", "GST/TAX 6% RM 15.78", "TOTAL RM 278.80"]],
   ["RM and no address", "MYR", ["KEDAI KOPI", "GST 6%", "TOTAL RM 1,278.80"]],
   ["Perth, WA in Australia", "AUD", ["BOTTLE SHOP", "Perth, WA 6000 Australia", "GST 1.00", "TOTAL 11.00"]],
+  ["Malaysian street and state, no country, no RM", "MYR", ["SYARIKAT GIN KEE", "NO 290, JALAN AIR PANAS", "GST 6% 0.51", "TOTAL 9.00"]],
+  ["a 12-digit Malaysian GST number", "MYR", ["KEDAI KOPI", "GST ID : 000750673920", "TOTAL 9.00"]],
+  ["Canadian GST 5% beside PST 7%", "CAD", ["CORNER SHOP", "GST 5% PST 7%", "PST 7% GST 5%", "TOTAL 31.48"]],
   ["an Australian business number", "AUD", ["BOTTLE SHOP", "ABN 51 824 753 556", "GST 1.00", "TOTAL 11.00"]],
   ["Macau address, HK$ price beside it", "MOP", ["手信店", "澳門新馬路 1 號", "Tel: 2857 1234", "總計 MOP 103.00", "HK$ 100.00"]],
   ["MOP on the total line only", "MOP", ["手信店", "TOTAL MOP 103.00"]],
@@ -30,6 +33,7 @@ for (const [what, want, lines] of [
 
 for (const [what, lines] of [
   ["Singapore noodles are a dish", ["NOODLE BAR", "SINGAPORE NOODLES 14.95", "TOTAL 14.95"]],
+  ["a GST of 15%, which Canada does not have", ["DAIRY", "GST 15% 1.50", "TOTAL 11.00"]],
   ["goods from Australia", ["WINE CELLAR", "Product of Australia", "GST 1.00", "TOTAL 11.00"]],
   ["two of these countries on one receipt", ["TRADER", "Singapore", "Malaysia", "TOTAL 11.00"]],
   ["Australia and New Zealand", ["TRADER", "Australia New Zealand", "TOTAL 11.00"]],
@@ -56,6 +60,8 @@ for (const [what, want, lines] of [
   ["a zero read for an O", "Visions", ["VISI0NS ELEC", "TOTAL $5.00", "www.visions.ca"]],
   ["a slogan on the top line", "Partsource", ["Your Best Price", "TOTAL $5.00", "returns: partsource.ca/returns"]],
   ["a logo that agrees keeps its own spelling", "大家樂 Café de Coral", ["大家樂 Café de Coral", "總計 HK$70.00", "www.cafedecoral.com"]],
+  ["a survey page is not the store", "SUBWAY", ["SUBWAY", "TOTAL 5.00", "www.tellsubway.com.my"]],
+  ["a .com.my address in small print is not the store", "TIMES BOOKSTORES", ["TIMES BOOKSTORES", "TOTAL 5.00", "sales@tpg.com.my"]],
   ["a social page is not the store", "Dank Cannabis", ["Dank Cannabis", "TOTAL $5.00", "www.facebook.com/dank"]],
   ["a Gmail address is not the store", "UNCLE NOODLE", ["UNCLE NOODLE", "TOTAL $5.00", "unclenoodle.yyc@gmail.com"]],
   ["TOTAL.CA$ is not a web address", "Kinjo", ["K4 Kinjo Districi", "TOTAL.CA$92.30"]],
@@ -97,6 +103,9 @@ for (const [where, line, want] of [
   ["United States", "Denver, CO 80202", "2026-05-10"], ["Canada", "CALGARY, AB T2K 6K1", "2026-05-10"],
 ]) for (const d of ["05/10/2026", "05/10/2026 14:32", "05-10-26"])
   await test(`date: ${d}, store in ${where} -> ${want}`, () => assert.equal(scan("SHOP", line, d, "TOTAL 5.00").date, want));
+await test("date: 02/01/2018 beside a Malaysian GST is 2 January", () => {
+  assert.equal(scan("SYARIKAT GIN KEE", "NO 290, JALAN AIR PANAS", "02/01/2018", "GST 6% 0.51", "TOTAL 9.00").date, "2018-01-02");
+});
 await test("date: a day above 12 beats the country's order", () => {
   assert.equal(scan("SHOP", "Denver, CO 80202", "24/10/2026").date, "2026-10-24");
   assert.equal(scan("SHOP", "香港九龍", "10/24/2026").date, "2026-10-24");
