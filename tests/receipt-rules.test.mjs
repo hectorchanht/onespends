@@ -1,6 +1,7 @@
 // The owner's five receipt rules (2026-10-26), one block each: derive, do not guess. Run: node tests/receipt-rules.test.mjs
 import assert from "node:assert/strict";
-import { parseCSV, parseDateString, parseHTML, parseJSON, parseReceiptText } from "../js/parser.js";
+import { readFileSync } from "node:fs";
+import { CURRENCIES, parseCSV, parseDateString, parseHTML, parseJSON, parseReceiptText } from "../js/parser.js";
 import { summary, test } from "./helpers.mjs";
 
 const scan = (...lines) => parseReceiptText(lines.join("\n"));
@@ -14,15 +15,40 @@ for (const [what, want, lines] of [
   ["Taipei address", "TWD", ["好日子商店", "台北市大安區 1 號", "合計 120"]],
   ["Shanghai address with ¥", "CNY", ["好日子商店", "上海市静安区 1 号", "合计 ¥120.00", "合計 ¥120.00"]],
   ["a Japanese restaurant in Hong Kong", "HKD", ["日本料理 一番", "九龍彌敦道 1 號", "總計 120.00"]],
+  ["Singapore, GST and an 8-digit phone", "SGD", ["KOPI SHOP", "Singapore 238801", "Tel: 6234 5678", "GST 9%", "TOTAL 12.50"]],
+  ["only a .com.sg web address", "SGD", ["KOPI SHOP", "GST 9%", "TOTAL 12.50", "kopishop.com.sg"]],
+  ["only a www .sg web address", "SGD", ["KOPI SHOP", "GST 9%", "TOTAL 12.50", "www.kopishop.sg"]],
+  ["S$ and no address", "SGD", ["KOPI SHOP", "GST 9%", "TOTAL S$12.50"]],
+  ["Malaysian company with GST", "MYR", ["LIGHTROOM GALLERY SDN BHD", "GST/TAX 6% RM 15.78", "TOTAL RM 278.80"]],
+  ["RM and no address", "MYR", ["KEDAI KOPI", "GST 6%", "TOTAL RM 1,278.80"]],
+  ["Perth, WA in Australia", "AUD", ["BOTTLE SHOP", "Perth, WA 6000 Australia", "GST 1.00", "TOTAL 11.00"]],
+  ["an Australian business number", "AUD", ["BOTTLE SHOP", "ABN 51 824 753 556", "GST 1.00", "TOTAL 11.00"]],
+  ["Macau address, HK$ price beside it", "MOP", ["手信店", "澳門新馬路 1 號", "Tel: 2857 1234", "總計 MOP 103.00", "HK$ 100.00"]],
+  ["MOP on the total line only", "MOP", ["手信店", "TOTAL MOP 103.00"]],
   ["a の in a Hong Kong shop name", "HKD", ["味の屋", "旺角西洋菜街 1 號", "總計 120.00"]],
 ]) await test(`currency: ${what} -> ${want}`, () => assert.equal(scan(...lines).currency, want));
 
 for (const [what, lines] of [
-  ["Singapore receipt with GST and an 8-digit phone", ["KOPI SHOP", "Singapore 238801", "Tel: 6234 5678", "GST 9%", "TOTAL 12.50"]],
-  ["Malaysian receipt with GST", ["LIGHTROOM GALLERY SDN BHD", "GST/TAX 6% RM 15.78", "TOTAL RM 278.80"]],
-  ["Australian receipt", ["BOTTLE SHOP", "Perth, WA 6000 Australia", "GST 1.00", "TOTAL 11.00"]],
+  ["Singapore noodles are a dish", ["NOODLE BAR", "SINGAPORE NOODLES 14.95", "TOTAL 14.95"]],
+  ["goods from Australia", ["WINE CELLAR", "Product of Australia", "GST 1.00", "TOTAL 11.00"]],
+  ["two of these countries on one receipt", ["TRADER", "Singapore", "Malaysia", "TOTAL 11.00"]],
+  ["Australia and New Zealand", ["TRADER", "Australia New Zealand", "TOTAL 11.00"]],
+  ["a mop and an audio cable", ["HARDWARE", "MOP 12.99", "AUDIO CABLE 5.00", "TOTAL 17.99"]],
+  ["a Macau-style tea house", ["澳門茶餐廳", "電話: 2345 6789", "總計 52.00"]],
   ["no evidence", ["MYSTERY SHOP", "TOTAL 42.00"]],
 ]) await test(`currency: ${what} -> null, not a wrong one`, () => assert.equal(scan(...lines).currency, null));
+
+await test("both currency pickers offer every currency the app stores, and no other", () => {
+  const html = readFileSync(new URL("../app.html", import.meta.url), "utf8");
+  for (const id of ["currency", "importCurrency"]) {
+    const picker = html.match(new RegExp(`<select id="${id}"[\\s\\S]*?</select>`))[0];
+    assert.deepEqual([...picker.matchAll(/value="([A-Z]{3})"/g)].map((m) => m[1]).sort(), [...CURRENCIES].sort(), id);
+  }
+});
+await test("imports read the four currencies by code and by sign", () => {
+  const read = (cell) => parseCSV(`date,vendor,amount,currency\n2026-10-24,A,1,${cell}\n`)[0].currency;
+  assert.deepEqual(["SGD", "S$", "MYR", "RM", "aud", "A$", "MOP", "MOP$", "NZD"].map(read), ["SGD", "SGD", "MYR", "MYR", "AUD", "AUD", "MOP", "MOP", null]);
+});
 
 // Rule 2: the printed web address names the store, not the OCR of its logo.
 for (const [what, want, lines] of [

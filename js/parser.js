@@ -1,7 +1,7 @@
 // OneSpends — deterministic local parsers (receipt OCR text + CSV + JSON + HTML).
 // Pure functions, no DOM — unit-testable in node.
 
-export const CURRENCIES = ["HKD", "USD", "CAD", "TWD", "CNY", "JPY", "GBP", "EUR"];
+export const CURRENCIES = ["HKD", "USD", "CAD", "TWD", "CNY", "JPY", "GBP", "EUR", "SGD", "MYR", "AUD", "MOP"];
 
 export const CATEGORIES = ["餐飲", "交通", "購物", "娛樂", "家居", "醫療", "訂閱", "旅行", "其他"];
 
@@ -223,6 +223,11 @@ function findCurrency(text) {
   if (/円|¥|JPY|日圓|日元/.test(t)) return "JPY";
   if (/£|GBP|英鎊/.test(t)) return "GBP";
   if (/€|EUR|歐元/.test(t)) return "EUR";
+  if (/(?<![A-Z])(?:S\$|SGD(?![A-Z]))|新加坡元|坡幣/.test(t)) return "SGD";
+  if (/(?<![A-Z])MYR(?![A-Z])|\bRM\s*\d[\d,]*\.\d{2}|令吉|馬幣/.test(t)) return "MYR";
+  if (/(?<![A-Z])(?:A\$|AU\$|AUD(?![A-Z]))|澳元|澳幣/.test(t)) return "AUD";
+  // Not a bare MOP: a mop is also something a shop sells.
+  if (/MOP\s?\$|澳門[元幣]|葡幣|(?:total|amount|[總合][計額])\W*MOP\b/i.test(t)) return "MOP";
   return null;
 }
 
@@ -265,10 +270,27 @@ const LOC_STRONG_RES = [
   // United States — country name (the address tail is only medium).
   [/\b(?:U\.?S\.?A\.?|United States(?: of America)?)\b/i, "USD"],
 ];
-// A country whose currency the app does not have. Its receipts share labels
-// with the countries below (GST, 8-digit phones, ", WA"), so without this
-// they come out as Canadian, Hong Kong or US ones.
-const LOC_OTHER_RE = /\bSingapore\b|\bPte\.?\s*Ltd\b|\bSdn\.?\s*Bhd\b|\bMalaysia\b|\bRM\s*\d+\.\d{2}|\bAustralia\b|\bNew Zealand\b|\bABN\b|(?<![A-Z])[SA]\$|\.com\.(?:sg|my|au)\b|澳門|[₩฿]/i;
+// Singapore, Malaysia, Australia, Macau. Their receipts share labels with the
+// countries below (GST, 8-digit phones, ", WA"), so they are settled first.
+// A country that only describes the goods ("Singapore noodles", "Product of
+// Australia") or the menu (澳門茶餐廳) says nothing about where the shop is.
+const GOODS_FROM = "(?<!\\b(?:product|produce|made|from|imported|grown)\\s+(?:(?:of|in|from)\\s+)?)";
+const NOT_A_DISH = "(?!\\s*(?:style|noodles?|laksa|chill?i|curry|sling|fried|rice|beef|lamb|wine|cafe|restaurant)\\b)";
+const place = (names) => new RegExp(`${GOODS_FROM}\\b(?:${names})\\b${NOT_A_DISH}`, "i");
+const LOC_NEAR_RES = [
+  [place("Singapore"), "SGD"],
+  [/\bPte\.?\s*Ltd\b/i, "SGD"],
+  [place("Malaysia|Kuala Lumpur"), "MYR"],
+  [/\bSdn\.?\s*Bhd\b/i, "MYR"],
+  [place("Australia"), "AUD"],
+  [/\bABN\b\D{0,6}\d{2}\s?\d{3}/i, "AUD"],
+  [place("Macau|Macao"), "MOP"],
+  [/澳門(?!茶餐廳|餐廳|美食|葡|豬|蛋)/, "MOP"],
+];
+const NEAR_TLD_CURRENCY = { sg: "SGD", my: "MYR", au: "AUD", mo: "MOP" };
+// Signs of these countries that do not settle which one, and countries whose
+// currency the app does not have: the labels below must not claim them.
+const LOC_OTHER_RE = /\bSingapore\b|\bMalaysia\b|\bRM\s*\d[\d,]*\.\d{2}|\bAustralia\b|\bABN\b|(?<![A-Z])[SA]\$|\.com\.(?:sg|my|au|mo)\b|澳門|\bNew Zealand\b|[₩฿]/i;
 // Labels that name a country only once the ones above are ruled out.
 const LOC_LABEL_RES = [
   // Canadian sales tax. (The trailing guard is "not a letter", not \b: OCR
@@ -303,11 +325,16 @@ export function detectLocationCurrency(text) {
   const find = (list) => list.find(([re]) => re.test(text))?.[1];
   const strong = find(LOC_STRONG_RES);
   if (strong) return { code: strong, tier: "strong" };
-  if (LOC_OTHER_RE.test(text)) return null;
+  const domains = printedDomains(text).filter((d) => d.printed);
+  const near = new Set([
+    ...LOC_NEAR_RES.filter(([re]) => re.test(text)).map(([, code]) => code),
+    ...domains.map((d) => NEAR_TLD_CURRENCY[d.tld]).filter(Boolean),
+  ]);
+  if (near.size === 1 && !/\bNew Zealand\b/i.test(text)) return { code: [...near][0], tier: "strong" };
+  if (near.size || LOC_OTHER_RE.test(text)) return null;
   const label = find(LOC_LABEL_RES);
   if (label) return { code: label, tier: "strong" };
-  const medium = find(LOC_MEDIUM_RES) ||
-    printedDomains(text).filter((d) => d.printed).map((d) => TLD_CURRENCY[d.tld]).find(Boolean);
+  const medium = find(LOC_MEDIUM_RES) || domains.map((d) => TLD_CURRENCY[d.tld]).find(Boolean);
   return medium ? { code: medium, tier: "medium" } : null;
 }
 
@@ -483,12 +510,13 @@ const DOMAIN_TLDS = new Set([
   "com", "net", "org", "ca", "hk", "jp", "tw", "uk", "io", "co",
   "store", "shop", "biz", "info", "cn", "us",
   "de", "fr", "it", "es", "nl", "ie", "at", "be", "pt", "fi",
+  "sg", "my", "au", "mo",
 ]);
 // Endings that are trusted without "www": the rest are also ordinary words
 // or abbreviations that OCR glues to a full stop ("Thanks.It").
-const DOMAIN_PLAIN_TLDS = new Set(["com", "net", "org", "ca", "hk", "jp", "tw", "uk", "cn"]);
+const DOMAIN_PLAIN_TLDS = new Set(["com", "net", "org", "ca", "hk", "jp", "tw", "uk", "cn", "sg"]);
 const DOMAIN_SECOND_LEVEL = new Set([
-  "com.hk", "com.tw", "com.cn", "co.jp", "co.uk", "com.au", "com.sg", "com.my",
+  "com.hk", "com.tw", "com.cn", "co.jp", "co.uk", "com.au", "com.sg", "com.my", "com.mo",
 ]);
 // Payment-platform domains printed in slip footers are the terminal
 // provider (the corpus has "clover.com" on a Kinjo slip), never the shop.
@@ -513,7 +541,8 @@ function printedDomains(text) {
     const parts = m[2].toLowerCase().replace(/\s+/g, "").split(".");
     const tld = parts[parts.length - 1];
     let stem = null;
-    if (DOMAIN_SECOND_LEVEL.has(parts.slice(-2).join(".")) && parts.length >= 3) {
+    const twoPart = DOMAIN_SECOND_LEVEL.has(parts.slice(-2).join(".")) && parts.length >= 3;
+    if (twoPart) {
       stem = parts[parts.length - 3];
     } else if (DOMAIN_TLDS.has(tld)) {
       stem = parts[parts.length - 2];
@@ -521,7 +550,7 @@ function printedDomains(text) {
     if (!stem || stem.length < 3 || /^\d+$/.test(stem)) continue;
     if (DOMAIN_DENY_STEMS.has(stem) || DOMAIN_SURVEY_RE.test(stem)) continue;
     const hasWww = !!m[1];
-    out.push({ stem, tld, hasWww, printed: hasWww || (!/\s/.test(m[2]) && DOMAIN_PLAIN_TLDS.has(tld)) });
+    out.push({ stem, tld, hasWww, printed: hasWww || (!/\s/.test(m[2]) && (twoPart || DOMAIN_PLAIN_TLDS.has(tld))) });
   }
   return out;
 }
@@ -849,6 +878,7 @@ function cleanAmount(v) {
 
 // Normalize a currency cell / token to an ISO code. Handles ISO codes,
 // symbols (¥/円→JPY, HK$→HKD, NT$→TWD, US$→USD, CA$→CAD, £, €) and words.
+// A cell that is only "RM" is a currency here, unlike on a receipt line.
 export function normalizeCurrencyToken(v) {
   if (v === undefined || v === null) return null;
   const s = String(v).trim();
@@ -862,6 +892,7 @@ export function normalizeCurrencyToken(v) {
   if (/[¥円]/.test(s)) return "JPY";
   if (/£/.test(s)) return "GBP";
   if (/€/.test(s)) return "EUR";
+  if (/^RM(?:\s*[\d,.]+)?$/i.test(s)) return "MYR";
   return findCurrency(s);
 }
 
