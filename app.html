@@ -211,7 +211,8 @@
           <input type="number" id="amount" required min="0" step="0.01" inputmode="decimal" placeholder="0.00">
         </label>
         <label>貨幣
-          <select id="currency">
+          <select id="currency" required aria-describedby="currencyHint">
+            <option value="" disabled hidden>揀貨幣</option>
             <option value="HKD">HKD 港幣</option>
             <option value="USD">USD 美金</option>
             <option value="CAD">CAD 加幣</option>
@@ -221,6 +222,7 @@
             <option value="GBP">GBP 英鎊</option>
             <option value="EUR">EUR 歐元</option>
           </select>
+          <span class="hint" id="currencyHint" hidden>⚠️ 未能確定貨幣 — 請揀返收據用嘅貨幣。</span>
         </label>
         <label>日期
           <input type="date" id="date" required>
@@ -351,7 +353,7 @@
   </div>
 </dialog>
 
-<script type="module" src="./js/app.js?v=27"></script>
+<script type="module" src="./js/app.js?v=28"></script>
 <script defer src="./vendor/driver.js?v=23"></script>
 <script defer src="./js/tour.js?v=24"></script>
 <!-- Cloudflare Web Analytics --><script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "817449396b37448986f55bee8a07929f"}'></script><!-- End Cloudflare Web Analytics -->

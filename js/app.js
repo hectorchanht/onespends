@@ -1,6 +1,6 @@
 // OneSpends — app logic for /app. All data lives in IndexedDB on this device.
 import { getAllSpends, addSpend, addManySpends, updateSpend, deleteSpend } from "./db.js";
-import { parseReceiptText, parseCSV, parseJSON, parseHTML, filterNewRecords, CATEGORIES } from "./parser.js";
+import { parseReceiptText, parseCSV, parseJSON, parseHTML, filterNewRecords, CATEGORIES, UNCATEGORISED } from "./parser.js";
 import { prepareDataSource, demoRecords } from "./seed.js";
 import { initStats, renderDashboardCharts, renderStats } from "./stats.js";
 import * as sync from "./sync.js";
@@ -313,8 +313,9 @@ function resetForm() {
   $("#ppRetryWrap").hidden = true;
   $("#cancelledBanner").hidden = true;
   $("#dateHint").hidden = true;
+  $("#currencyHint").hidden = true;
   $("#date").value = todayISO();
-  $("#category").value = "未分類";
+  $("#category").value = UNCATEGORISED;
   $("#currency").value = "HKD";
   $("#formTitle").textContent = "＋ 加一筆";
   $("#submitBtn").setAttribute("aria-label", "儲存");
@@ -348,6 +349,7 @@ function openEdit(rec) {
 }
 
 $("#addBtn").addEventListener("click", openAdd);
+$("#currency").addEventListener("change", () => { $("#currencyHint").hidden = true; });
 
 // empty-state glance card actions (card is re-rendered via innerHTML, so delegate)
 $("#glanceCards").addEventListener("click", (e) => {
@@ -370,8 +372,8 @@ form.addEventListener("submit", async (e) => {
     note: $("#note").value.trim(),
     source: editingId ? (spends.find((s) => s.id === editingId)?.source || "manual") : pendingSource,
   };
-  if (!rec.vendor || !Number.isFinite(rec.amount) || rec.amount < 0 || !rec.date) {
-    setStatus("請填好商戶、金額同日期（金額可填 0）。", true);
+  if (!rec.vendor || !Number.isFinite(rec.amount) || rec.amount < 0 || !rec.date || !rec.currency) {
+    setStatus("請填好商戶、金額、貨幣同日期（金額可填 0）。", true);
     return;
   }
   if (editingId) {
@@ -620,7 +622,10 @@ $("#receiptFile").addEventListener("change", async (e) => {
     // must show as 0, while a cancelled slip's suppressed amount (null)
     // leaves the field blank behind the cancelled banner.
     if (parsed.amount != null) $("#amount").value = parsed.amount;
-    if (parsed.currency) $("#currency").value = parsed.currency;
+    // No evidence for the currency: the user picks it. Keeping the form's
+    // HKD here would save a foreign receipt as Hong Kong dollars.
+    $("#currency").value = parsed.currency || "";
+    $("#currencyHint").hidden = !!parsed.currency;
     if (parsed.category) $("#category").value = parsed.category;
     // Scan flow only (round 5): a missed date stays EMPTY with a visible
     // hint — never a silent today-default that looks like a confident
@@ -690,7 +695,7 @@ $("#ppRetryBtn").addEventListener("click", async () => {
       if (ppParsed.vendor && !prev.vendor) gained.push("商戶");
       if (ppParsed.vendor) $("#vendor").value = ppParsed.vendor;
       if (ppParsed.amount != null) $("#amount").value = ppParsed.amount;
-      if (ppParsed.currency) $("#currency").value = ppParsed.currency;
+      if (ppParsed.currency) { $("#currency").value = ppParsed.currency; $("#currencyHint").hidden = true; }
       if (ppParsed.category) $("#category").value = ppParsed.category;
       if (ppParsed.date) { $("#date").value = ppParsed.date; $("#dateHint").hidden = true; }
       lastScan.parsed = {
@@ -758,7 +763,7 @@ $("#csvFile").addEventListener("change", async (e) => {
     const resolved = rows.map((r) => ({
       ...r,
       currency: r.currency || override || fallback,
-      category: r.category || "購物",
+      category: r.category || UNCATEGORISED,
     }));
     const { toAdd, skipped } = filterNewRecords(spends, resolved);
     if (toAdd.length) {
@@ -795,7 +800,7 @@ $("#exportBtn").addEventListener("click", () => {
 // chips — which is exactly the failure this ordering guards against.
 (async function init() {
   try {
-    $("#category").innerHTML = `<option value="未分類">${catIcon("未分類")} 未分類</option>` +
+    $("#category").innerHTML = `<option value="${UNCATEGORISED}">${catIcon(UNCATEGORISED)} ${UNCATEGORISED}</option>` +
       CATEGORIES.map((c) => `<option value="${c}">${catIcon(c)} ${c}</option>`).join("");
   } catch { /* non-fatal: the form simply keeps its markup options */ }
   monthInput.value = monthKeyOf(todayISO());

@@ -31,6 +31,12 @@ const TOTAL_ABBR_RE = /\btot['"]?(?![a-z])/i;
 const AMOUNT_PAID_RE = /\bamount\b/i;
 const AMOUNT_NOT_PAID_RE = /\b(tendered|change)\b/i;
 
+// Zero is a real charge on an even exchange. Without decimals it only counts
+// when the line is the label and the 0 ("合計 0"), and on a card slip when
+// the line is AMOUNT and nothing else ("AMOUNT: $0.00", not "TAX AMOUNT 0.00").
+const BARE_ZERO_TOTAL_RE = /^[\s*#.-]*(?:grand\s+)?(?:total|總計|總額|合計|應付|實付)\s*[:：]?\s*0\s*[元円]?$/i;
+const ZERO_PAID_RE = /^[\s*#.-]*(?:amount|amt)\s*[:：]?\s*(?:[A-Z]{2,3})?\s*\$?\s*0\.00$/i;
+
 // money token: optional currency marker + number (with commas / decimals)
 const MONEY_RE = /(HK\$|US\$|NT\$|CA\$|\$|¥|円|£|€|RMB|HKD|USD|TWD|JPY|GBP|EUR|CNY)?\s*(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+\.\d{2}|\d{1,7})/g;
 
@@ -91,22 +97,37 @@ const MONTH_NAME_SRC =
 const MONTH_FIRST_RE = new RegExp(
   `(${MONTH_NAME_SRC})\\.?[-\\s]?(\\d{1,2})(?:st|nd|rd|th)?[,\\s-]+(\\d{4})`, "gi");
 const DAY_FIRST_RE = new RegExp(
-  `(?<!\\d)(\\d{1,2})(?:st|nd|rd|th)?[-\\s]?(${MONTH_NAME_SRC})\\.?[-\\s]?(\\d{4})`, "gi");
+  `(?<!\\d)(\\d{1,2})(?:st|nd|rd|th)?[-\\s]?(${MONTH_NAME_SRC})\\.?[-,\\s]*(\\d{4})`, "gi");
+// Two-digit years ("24-Oct-26", "Oct 24, 26", "OCT 24 '26"). The year needs
+// its separator and must not run into a time: "Oct 24 14:32" has no year.
+const MONTH_FIRST_YY_RE = new RegExp(
+  `(${MONTH_NAME_SRC})\\.?[-\\s]?(\\d{1,2})(?:st|nd|rd|th)?\\s*[-,'’]\\s*(\\d{2})(?![\\d:])`, "gi");
+const DAY_FIRST_YY_RE = new RegExp(
+  `(?<!\\d)(\\d{1,2})(?:st|nd|rd|th)?[-\\s]?(${MONTH_NAME_SRC})\\.?\\s*[-,'’\\s]\\s*(\\d{2})(?![\\d:])`, "gi");
 
 // Ambiguous numeric date in printed order (a, b, year): a > 12 can only be
 // the day (DD/MM); b > 12 can only be the day, so a is the month (MM/DD —
 // North-American receipts print this way, real-01 Goodwill "10/13/2026").
-// Both ≤ 12 is genuinely ambiguous: keep the HK/TW day-first default this
-// parser was built for, so HK receipts parse exactly as before.
-function numericDate(y, a, b) {
+// Both ≤ 12 is genuinely ambiguous: the store's country decides (US and
+// Canadian receipts print the month first), day first when it is unknown.
+function numericDate(y, a, b, monthFirst) {
   if (a > 12 && b > 12) return null;
-  if (b > 12) return toISO(y, a, b); // MM/DD
-  return toISO(y, b, a); // DD/MM — including the both-≤12 default
+  if (b > 12 || (monthFirst && a <= 12)) return toISO(y, a, b); // MM/DD
+  return toISO(y, b, a); // DD/MM
 }
 
-export function parseDateString(s) {
+const MONTH_FIRST_PLACES = new Set(["USD", "CAD"]);
+const YEAR_FIRST_PLACES = new Set(["JPY", "CNY", "TWD"]);
+
+// Full-width digits and date/money marks → their ASCII forms.
+const toHalfWidth = (s) => s.replace(/[０-９．／－：＄]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+
+// `place` is the store's country as a currency code (see
+// detectLocationCurrency); it only settles forms that read two ways.
+export function parseDateString(s, place = null) {
   if (!s) return null;
-  s = String(s).trim();
+  s = toHalfWidth(String(s)).trim();
+  const monthFirst = MONTH_FIRST_PLACES.has(place);
   // Every pattern iterates ALL of its matches: a candidate that fails
   // validation (impossible month/day, insane year) is skipped, not fatal —
   // the parser keeps looking, here and in the caller's next line.
@@ -114,9 +135,22 @@ export function parseDateString(s) {
   // CJK units (and the separators) with spaces: "2026 年 10 月 23 日".
   // Any trailing time ("2026-10-08 05:17 PM") simply isn't part of the
   // match, so datetime forms are covered by the same pattern.
-  for (const m of s.matchAll(/(?<!\d)(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})/g)) {
+  for (const m of s.matchAll(/(?<!\d)(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})(?!\d?\s*月)/g)) {
     const d = toISO(+m[1], +m[2], +m[3]);
     if (d) return d;
+  }
+  // Taiwan (民國) and Japanese (令和) years: 民國115年10月24日, 令和8年10月24日.
+  // With slashes the year is only read as 民國 at a store in Taiwan.
+  for (const m of s.matchAll(/(?<!\d)(令和\s*\d{1,2}|1\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})(?!\d?\s*月)/g)) {
+    const y = m[1].startsWith("令和") ? 2018 + +m[1].slice(2) : 1911 + +m[1];
+    const d = toISO(y, +m[2], +m[3]);
+    if (d) return d;
+  }
+  if (place === "TWD") {
+    for (const m of s.matchAll(/(?<!\d)(1\d{2})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)/g)) {
+      const d = toISO(1911 + +m[1], +m[2], +m[3]);
+      if (d) return d;
+    }
   }
   // month-name dates (EN, full or 3-letter abbreviations)
   for (const m of s.matchAll(MONTH_FIRST_RE)) {
@@ -127,23 +161,33 @@ export function parseDateString(s) {
     const d = toISO(+m[3], MONTH_NUMBERS[m[2].toLowerCase()], +m[1]);
     if (d) return d;
   }
+  for (const m of s.matchAll(MONTH_FIRST_YY_RE)) {
+    const d = toISO(2000 + +m[3], MONTH_NUMBERS[m[1].toLowerCase()], +m[2]);
+    if (d) return d;
+  }
+  for (const m of s.matchAll(DAY_FIRST_YY_RE)) {
+    const d = toISO(2000 + +m[3], MONTH_NUMBERS[m[2].toLowerCase()], +m[1]);
+    if (d) return d;
+  }
   // numeric, 4-digit year (DD/MM or MM/DD — see numericDate); the
   // dotted form "08.10.2026" is the same shape with a dot separator
-  for (const m of s.matchAll(/(?<!\d)(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/g)) {
-    const d = numericDate(+m[3], +m[1], +m[2]);
+  for (const m of s.matchAll(/(?<!\d)(\d{1,2})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{4})/g)) {
+    const d = numericDate(+m[3], +m[1], +m[2], monthFirst);
     if (d) return d;
   }
   // numeric, 2-digit year — same disambiguation; the 20xx window plus
-  // the year-sanity range in toISO keeps "10/08/26" at 2026
+  // the year-sanity range in toISO keeps "10/08/26" at 2026. Japan, China
+  // and Taiwan print the year first ("26/10/24").
   for (const m of s.matchAll(/(?<!\d)(\d{1,2})[-/.](\d{1,2})[-/.](\d{2})(?!\d)/g)) {
-    const d = numericDate(2000 + +m[3], +m[1], +m[2]);
+    const d = (YEAR_FIRST_PLACES.has(place) && toISO(2000 + +m[1], +m[2], +m[3])) ||
+      numericDate(2000 + +m[3], +m[1], +m[2], monthFirst);
     if (d) return d;
   }
   // compact YYYYMMDD — card slips glue the fields together with the
-  // time ("20261008", "080ct2026" is the month-name case above). The
+  // time ("20261008", "20261008171713"; "080ct2026" is the month-name case above). The
   // lookarounds keep digit runs inside longer serials out; toISO still
   // validates the calendar date and the year window.
-  for (const m of s.matchAll(/(?<!\d)(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])(?!\d)/g)) {
+  for (const m of s.matchAll(/(?<!\d)(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])(?:[0-2]\d[0-5]\d(?:[0-5]\d)?)?(?!\d)/g)) {
     const d = toISO(+m[1], +m[2], +m[3]);
     if (d) return d;
   }
@@ -160,13 +204,13 @@ function toISO(y, mo, d) {
   return `${y}-${p(mo)}-${p(d)}`;
 }
 
-function findDate(text) {
+function findDate(text, place) {
   // scan line by line; prefer a line that looks like a date line
   for (const line of text.split(/\r?\n/)) {
-    const d = parseDateString(line);
+    const d = parseDateString(line, place);
     if (d) return d;
   }
-  return parseDateString(text);
+  return parseDateString(text, place);
 }
 
 function findCurrency(text) {
@@ -192,30 +236,25 @@ function findCurrency(text) {
 // when no symbol was read at all. No evidence → null, never a guess.
 // First match wins within a tier; most specific signals are listed first.
 const LOC_STRONG_RES = [
-  // Canada — postal code (A1A 1A1 shape), sales-tax labels, country name.
+  // Canada — postal code (A1A 1A1 shape), country name.
   [/\b[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d\b/, "CAD"],
-  // (The trailing guard is "not a letter", not \b: OCR glues the rate
-  // onto the label — real-02 read "GST 5.000%" as "GST5000V" — while a
-  // following letter would mean a longer word/code, not the tax label.)
-  [/\b(?:GST|HST|PST|QST)(?![A-Za-z])/, "CAD"],
   [/\bCANADA\b/i, "CAD"],
   // Taiwan — the 統一編號 field is printed on every TW receipt/invoice.
   [/統一編號/, "TWD"],
-  [/臺灣|台灣/, "TWD"],
-  // Japan — postal mark 〒, kana script (never appears on HK/TW receipts),
-  // address components, country name.
-  [/〒/, "JPY"],
-  [/[ぁ-んァ-ヶ]/, "JPY"],
-  [/丁目|番地/, "JPY"],
-  [/日本/, "JPY"],
-  // Hong Kong — characters / English name, district names, and a labelled
-  // 8-digit phone (HK numbers start 2/3/5/6/9; the digit guards keep
-  // 10-digit NANP numbers from matching).
+  [/臺灣|台灣|[台臺][北中南]市|新北市|桃園市|高雄市/, "TWD"],
+  // Mainland China — tax-invoice labels and city names.
+  [/增值税|发票代码|统一社会信用代码|(?:北京|上海|天津|重庆|深圳|广州|杭州|成都|南京|武汉|西安|苏州)市/, "CNY"],
+  // Hong Kong — characters / English name, district names.
   [/香港/, "HKD"],
   [/\bHong\s*Kong\b/i, "HKD"],
   [/觀塘|九龍|中環|銅鑼灣|旺角|尖沙咀|沙田|荃灣|元朗|屯門|上環|灣仔|深水埗|將軍澳/, "HKD"],
   [/\b(?:Kwun Tong|Kowloon|Causeway Bay|Mong Kok|Tsim Sha Tsui|Sha Tin|Tsuen Wan|Yuen Long|Tuen Mun|Sheung Wan|Wan Chai)\b/i, "HKD"],
-  [/(?:電話|tel|phone)[:：]?\s*(?<!\d)[23569]\d{3}[\s-]?\d{4}(?!\d)/i, "HKD"],
+  // Japan — postal mark 〒, kana script, address components, country name.
+  // After Hong Kong: shops there use a の or 日本料理 in their names.
+  [/〒/, "JPY"],
+  [/[ぁ-んァ-ヶー]{2,}/, "JPY"],
+  [/丁目|番地/, "JPY"],
+  [/日本(?![料拉餐壽食城製產菜])/, "JPY"],
   // UK — postcode: outward letters+digit(s), inward digit + two letters.
   // A Canadian code cannot match (its inward part ends letter-digit).
   // The space between the halves is REQUIRED: the spaceless shape also
@@ -225,6 +264,20 @@ const LOC_STRONG_RES = [
   [/\b[A-Za-z]{1,2}\d[A-Za-z\d]?\s+\d[A-Za-z]{2}\b/, "GBP"],
   // United States — country name (the address tail is only medium).
   [/\b(?:U\.?S\.?A\.?|United States(?: of America)?)\b/i, "USD"],
+];
+// A country whose currency the app does not have. Its receipts share labels
+// with the countries below (GST, 8-digit phones, ", WA"), so without this
+// they come out as Canadian, Hong Kong or US ones.
+const LOC_OTHER_RE = /\bSingapore\b|\bPte\.?\s*Ltd\b|\bSdn\.?\s*Bhd\b|\bMalaysia\b|\bRM\s*\d+\.\d{2}|\bAustralia\b|\bNew Zealand\b|\bABN\b|(?<![A-Z])[SA]\$|\.com\.(?:sg|my|au)\b|澳門|[₩฿]/i;
+// Labels that name a country only once the ones above are ruled out.
+const LOC_LABEL_RES = [
+  // Canadian sales tax. (The trailing guard is "not a letter", not \b: OCR
+  // glues the rate onto the label — real-02 read "GST 5.000%" as "GST5000V"
+  // — while a following letter would mean a longer word/code.)
+  [/\b(?:GST|HST|PST|QST)(?![A-Za-z])/, "CAD"],
+  // Labelled 8-digit Hong Kong phone (starts 2/3/5/6/9; the digit guards
+  // keep 10-digit NANP numbers from matching).
+  [/(?:電話|tel|phone)[:：]?\s*(?<!\d)[23569]\d{3}[\s-]?\d{4}(?!\d)/i, "HKD"],
 ];
 const LOC_MEDIUM_RES = [
   // US address tail "City, ST 12345(-1234)": state abbreviation directly
@@ -239,11 +292,23 @@ const LOC_MEDIUM_RES = [
   [/\b(?:Calgary|Edmonton|Toronto|Vancouver|Winnipeg|Ottawa|Montreal|Montréal|Halifax|Regina|Saskatoon|Victoria)\b/i, "CAD"],
 ];
 
+// Country-code endings of the store's own web address, for the currencies the app has.
+const TLD_CURRENCY = {
+  ca: "CAD", hk: "HKD", tw: "TWD", cn: "CNY", jp: "JPY", uk: "GBP", us: "USD",
+  de: "EUR", fr: "EUR", it: "EUR", es: "EUR", nl: "EUR", ie: "EUR", at: "EUR", be: "EUR", pt: "EUR", fi: "EUR",
+};
+
 export function detectLocationCurrency(text) {
   if (!text) return null;
-  for (const [re, code] of LOC_STRONG_RES) if (re.test(text)) return { code, tier: "strong" };
-  for (const [re, code] of LOC_MEDIUM_RES) if (re.test(text)) return { code, tier: "medium" };
-  return null;
+  const find = (list) => list.find(([re]) => re.test(text))?.[1];
+  const strong = find(LOC_STRONG_RES);
+  if (strong) return { code: strong, tier: "strong" };
+  if (LOC_OTHER_RE.test(text)) return null;
+  const label = find(LOC_LABEL_RES);
+  if (label) return { code: label, tier: "strong" };
+  const medium = find(LOC_MEDIUM_RES) ||
+    printedDomains(text).filter((d) => d.printed).map((d) => TLD_CURRENCY[d.tld]).find(Boolean);
+  return medium ? { code: medium, tier: "medium" } : null;
 }
 
 // --- cancelled / void detection (round 4, real-03 receipt-4). A cancelled
@@ -319,9 +384,11 @@ const VENDOR_CHAINS = [
   ["Kinjo", "kinjo"], ["Starbucks", "starbucks"],
 ];
 
+const foldName = (s) => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+  .replace(/[^a-z0-9\u4e00-\u9fff]+/g, "");
+
 function foldOcrName(s) {
-  return (s || "").toLowerCase()
-    .replace(/[^a-z0-9\u4e00-\u9fff]+/g, "")
+  return foldName(s)
     .replace(/0/g, "o").replace(/1/g, "l");
 }
 
@@ -338,7 +405,9 @@ function levenshtein(a, b) {
 }
 
 function chainThreshold(aliasLen) {
-  return aliasLen >= 8 ? 3 : aliasLen >= 6 ? 2 : 1;
+  // Five letters or fewer: one wrong letter is as likely another word
+  // ("SHELF" is not Shell), so short names must match exactly.
+  return aliasLen >= 8 ? 3 : aliasLen >= 6 ? 2 : 0;
 }
 
 function fuzzyChain(folded) {
@@ -412,47 +481,76 @@ function isSaneVendorName(line) {
 
 const DOMAIN_TLDS = new Set([
   "com", "net", "org", "ca", "hk", "jp", "tw", "uk", "io", "co",
-  "store", "shop", "biz", "info",
+  "store", "shop", "biz", "info", "cn", "us",
+  "de", "fr", "it", "es", "nl", "ie", "at", "be", "pt", "fi",
 ]);
+// Endings that are trusted without "www": the rest are also ordinary words
+// or abbreviations that OCR glues to a full stop ("Thanks.It").
+const DOMAIN_PLAIN_TLDS = new Set(["com", "net", "org", "ca", "hk", "jp", "tw", "uk", "cn"]);
 const DOMAIN_SECOND_LEVEL = new Set([
-  "com.hk", "com.tw", "com.cn", "co.jp", "co.uk", "com.au",
+  "com.hk", "com.tw", "com.cn", "co.jp", "co.uk", "com.au", "com.sg", "com.my",
 ]);
 // Payment-platform domains printed in slip footers are the terminal
 // provider (the corpus has "clover.com" on a Kinjo slip), never the shop.
+// Social, mail and review sites are not the shop either.
 const DOMAIN_DENY_STEMS = new Set([
   "clover", "square", "squareup", "toasttab", "lightspeed",
-  "moneris", "paypal", "stripe",
+  "moneris", "paypal", "stripe", "alipay", "visa", "mastercard", "interac",
+  "gmail", "hotmail", "outlook", "yahoo", "icloud", "google", "facebook", "instagram",
+  "twitter", "tiktok", "youtube", "whatsapp", "wechat", "yelp", "tripadvisor",
+  "total", "subtotal", "tel", "fax",
 ]);
+const DOMAIN_SURVEY_RE = /survey|feedback|review/;
 
-// The shop's web domain as printed on the receipt → a display name.
-// OCR spacing around the dots is tolerated ("www . partsource . ca").
-// The stem above the TLD is the shop's name; when it lands on the chain
-// dictionary (exact or fuzzy), the canonical chain name is used
-// (partsource.ca → "Partsource").
-export function vendorFromDomain(text) {
-  if (!text) return null;
-  const tokenRe = /(www\s*\.\s*)?([a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\s*\.\s*[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+)/gi;
-  const candidates = [];
-  let m;
-  while ((m = tokenRe.exec(text)) !== null) {
-    const parts = m[2].toLowerCase().replace(/\s+/g, "").split(".").filter(Boolean);
-    if (parts.length < 2) continue;
+// Web addresses printed on the receipt, in order: { stem, tld, hasWww,
+// printed }. The stem is the shop's name above the TLD. OCR spacing around
+// the dots is tolerated ("www . partsource . ca"); `printed` marks the ones
+// that can only be an address, not two words around a full stop.
+function printedDomains(text) {
+  const tokenRe = /((?:https?:\/\/)?www[^\S\n]*\.[^\S\n]*|https?:\/\/)?([a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:[^\S\n]*\.[^\S\n]*[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+)(?![\w$])/gi;
+  const out = [];
+  for (const m of text.matchAll(tokenRe)) {
+    const parts = m[2].toLowerCase().replace(/\s+/g, "").split(".");
+    const tld = parts[parts.length - 1];
     let stem = null;
     if (DOMAIN_SECOND_LEVEL.has(parts.slice(-2).join(".")) && parts.length >= 3) {
       stem = parts[parts.length - 3];
-    } else if (DOMAIN_TLDS.has(parts[parts.length - 1])) {
+    } else if (DOMAIN_TLDS.has(tld)) {
       stem = parts[parts.length - 2];
     }
     if (!stem || stem.length < 3 || /^\d+$/.test(stem)) continue;
-    if (DOMAIN_DENY_STEMS.has(stem)) continue;
-    candidates.push({ stem, hasWww: !!m[1] });
+    if (DOMAIN_DENY_STEMS.has(stem) || DOMAIN_SURVEY_RE.test(stem)) continue;
+    const hasWww = !!m[1];
+    out.push({ stem, tld, hasWww, printed: hasWww || (!/\s/.test(m[2]) && DOMAIN_PLAIN_TLDS.has(tld)) });
   }
-  if (!candidates.length) return null;
-  const pick = candidates.find((c) => c.hasWww) || candidates[0];
+  return out;
+}
+
+// The shop's display name from its web address. When the stem lands on the
+// chain dictionary (exact or fuzzy), the canonical chain name is used
+// (partsource.ca → "Partsource").
+function vendorFromDomains(domains) {
+  const pick = domains.find((c) => c.hasWww) || domains[0];
+  if (!pick) return null;
   const display = pick.stem.split("-").filter(Boolean)
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
   const folded = foldOcrName(display);
   return exactChain(folded) || fuzzyChain(folded) || display;
+}
+
+export function vendorFromDomain(text) {
+  return text ? vendorFromDomains(printedDomains(text)) : null;
+}
+
+// The top line and a web address name the same shop: "大家樂 Café de Coral"
+// and cafedecoral.com, "Dank" and dankcannabis.ca. Letter for letter: a
+// misread "VISI0NS" does not agree with visions.ca, so the address wins.
+function lineAgrees(line, domains) {
+  const name = foldName(line);
+  return domains.some(({ stem }) => {
+    const s = foldName(stem);
+    return name.includes(s) || (name.length >= 4 && s.includes(name));
+  });
 }
 
 // --- category suggestion (round 5). Hector: "classification seem always
@@ -473,9 +571,9 @@ const CATEGORY_CHAIN_MAP = [
   ["starbucks", "餐飲"], ["mcdonalds", "餐飲"], ["timhortons", "餐飲"],
   ["kfc", "餐飲"], ["shell", "交通"], ["ikea", "家居"],
 ];
-const FOOD_NAME_RE = /餐廳|餐馆|茶餐廳|冰室|食堂|麵家|麵館|拉麵|拉麺|壽司|咖啡|烘焙|麵包|restaurant|cafe|café|coffee|bakery|ramen|sushi|pizza|burger|diner|noodle|kitchen/i;
+const FOOD_NAME_RE = /餐廳|餐馆|茶餐廳|冰室|食堂|麵家|麵館|拉麵|拉麺|壽司|咖啡|烘焙|麵包|restaurant|cafe|café|coffee|bakery|ramen|sushi|pizza|burger|diner|noodle/i;
 const FUEL_NAME_RE = /加油站|油站|petrol|gas\s*station|加油/i;
-const FUEL_GOODS_RE = /\b(?:gasoline|unleaded|fuel)\b|汽油|柴油/i;
+const FUEL_GOODS_RE = /\b(?:gasoline|unleaded|fuel(?!\s*(?:surcharge|levy|fee)))\b|汽油|柴油/i;
 
 function suggestCategory(vendor, lines, vendorIdx) {
   if (vendor) {
@@ -502,6 +600,7 @@ export function parseReceiptText(text) {
     date: null, cancelled: false, totalFound: false, category: null,
   };
   if (!text || !text.trim()) return result;
+  text = toHalfWidth(text);
   const lines = text.split(/\r?\n/).map((l) => l.trim());
 
   // --- cancelled / void: amount extraction is suppressed entirely — the
@@ -518,6 +617,7 @@ export function parseReceiptText(text) {
   // the charged AMOUNT (149.88) behind the keyword wall (real-01).
   const evidenceValues = [];
   const allValues = [];
+  let zeroPaid = false;       // a card slip's AMOUNT line says 0.00
   let zeroTotal = false;      // an explicit TOTAL of 0.00 was printed
   let positiveTotalKw = false; // a TOTAL-keyword line carries a value > 0
   if (!result.cancelled) {
@@ -538,7 +638,7 @@ export function parseReceiptText(text) {
       // the like) still can't enter.
       const toks = moneyTokens(line).filter(
         (t) => isPlausibleTotal(t, line) ||
-          (hasTotalKw && t.value === 0 && (t.hasDecimal || t.hasMarker)));
+          (hasTotalKw && t.value === 0 && (t.hasDecimal || t.hasMarker || BARE_ZERO_TOTAL_RE.test(line))));
       const decoyLine = isDecoyLine(line);
       for (const t of toks) { t.decoyLine = decoyLine; allValues.push(t); }
       if (hasTotalKw || hasPaidAmount) evidenceValues.push(...toks);
@@ -548,14 +648,15 @@ export function parseReceiptText(text) {
         // line is about a discount / saving / tender, where 0.00 is not
         // the charge.
         if (!/discount|savings?|saved|rebate|change|tendered/i.test(low) &&
-            toks.some((t) => t.value === 0 && (t.hasDecimal || t.hasMarker))) {
+            toks.some((t) => t.value === 0)) {
           zeroTotal = true;
         }
       }
+      if (ZERO_PAID_RE.test(line)) zeroPaid = true;
     }
   }
   const pickLargest = (arr) => (arr.length ? Math.max(...arr) : null);
-  if (zeroTotal && !positiveTotalKw) {
+  if ((zeroTotal && !positiveTotalKw) || (zeroPaid && !evidenceValues.length)) {
     // The receipt's own TOTAL says 0.00 and no TOTAL line says otherwise:
     // the total IS zero — it must not lose to a neighbouring AMOUNT /
     // line-item value the way Visions' 0.00 lost to a 2.75 surcharge.
@@ -591,9 +692,6 @@ export function parseReceiptText(text) {
     result.amount = pickLargest((dec.length ? dec : pool).map((t) => t.value));
   }
 
-  // --- date
-  result.date = findDate(text);
-
   // --- currency: store location vs symbol/code (round 3). STRONG location
   // evidence beats the symbol (the symbol is the garble-prone signal);
   // an explicit symbol beats MEDIUM location evidence; medium evidence
@@ -601,6 +699,11 @@ export function parseReceiptText(text) {
   // signal decided ("symbol" | "location" | null).
   const symbolCurrency = findCurrency(text);
   const locCurrency = detectLocationCurrency(text);
+
+  // --- date: the store's country settles 05/10 (see numericDate). Location
+  // only: a symbol says what was paid, not where the receipt was printed.
+  result.date = findDate(text, locCurrency?.code);
+
   if (locCurrency && locCurrency.tier === "strong") {
     result.currency = locCurrency.code;
     result.currencySource = "location";
@@ -650,13 +753,18 @@ export function parseReceiptText(text) {
     vendorIdx = i;
     break;
   }
-  // Vendor precedence (round 5): a top-line name that passes the sanity
-  // check stays (with the round-4 fuzzy canonicalisation applied, as
-  // before). A garbage or missing line-pick is never served raw: a chain
-  // identity recovered from the line itself still wins (position
-  // evidence), then the receipt's printed domain, else null — the
-  // confirm form leaves the field blank rather than inventing a name.
-  if (pickedLine && isSaneVendorName(pickedLine)) {
+  // Vendor precedence (owner's rule 2026-10-26: the name comes from the web
+  // address printed on the receipt, not from the OCR of the logo). The top
+  // line is kept when it names the same shop, because it has the shop's own
+  // spelling. With no address, a sane top line stays (with the round-4 fuzzy
+  // canonicalisation); a garbage or missing one is never served raw: a chain
+  // identity recovered from the line wins, then a loosely read domain, else
+  // null — the confirm form leaves the field blank.
+  const domains = printedDomains(text).filter((d) => d.printed);
+  const sane = !!pickedLine && isSaneVendorName(pickedLine);
+  if (domains.length && !(sane && lineAgrees(pickedLine, domains))) {
+    result.vendor = vendorFromDomains(domains);
+  } else if (sane) {
     result.vendor = canonicalVendor(pickedLine, lines, vendorIdx);
   } else {
     let recovered = null;
@@ -678,7 +786,8 @@ export function parseReceiptText(text) {
   }
 
   // --- category: high-confidence suggestion only, else null (round 5)
-  result.category = suggestCategory(result.vendor, lines, vendorIdx);
+  result.category = suggestCategory(result.vendor, lines, vendorIdx) ||
+    (sane && FOOD_NAME_RE.test(pickedLine) ? "餐飲" : null);
   return result;
 }
 
@@ -735,7 +844,7 @@ function detectHeader(cells) {
 function cleanAmount(v) {
   if (v === undefined || v === null) return null;
   const n = parseFloat(String(v).replace(/[^0-9.\-]/g, ""));
-  return Number.isFinite(n) && n !== 0 ? Math.abs(n) : null;
+  return Number.isFinite(n) ? Math.abs(n) : null; // 0 is a record too (an even exchange)
 }
 
 // Normalize a currency cell / token to an ISO code. Handles ISO codes,
@@ -759,6 +868,8 @@ export function normalizeCurrencyToken(v) {
 function cleanCurrency(v) {
   return normalizeCurrencyToken(v);
 }
+
+export const UNCATEGORISED = "未分類";
 
 export function parseCSV(text) {
   const rows = splitCSV(text).filter((r) => r.some((c) => String(c).trim() !== ""));
@@ -791,7 +902,8 @@ export function parseCSV(text) {
     }
     if (!rec.date || rec.amount === null) continue;
     if (!rec.vendor) rec.vendor = "（未命名）";
-    if (!CATEGORIES.includes(rec.category)) rec.category = "其他";
+    // unknown → null, never a guess; the caller shows it as 未分類
+    if (rec.category !== UNCATEGORISED && !CATEGORIES.includes(rec.category)) rec.category = null;
     out.push(rec);
   }
   return out;
@@ -860,7 +972,7 @@ export function parseJSON(text) {
       vendor: (vendor || "（未命名）").slice(0, 60),
       amount,
       currency, // null when undetected — caller applies fallback
-      category: "購物",
+      category: null, // the file does not say
       note: "",
     });
   }
@@ -943,7 +1055,7 @@ function parseHTMLTables(html) {
       vendor: (vendorRaw || "（未命名）").slice(0, 60),
       amount,
       currency, // null when undetected — caller applies fallback (JPY for HTML)
-      category: "購物",
+      category: null, // the file does not say
       note: "",
     });
   }
@@ -988,7 +1100,7 @@ function parseHTMLLines(html) {
       vendor: (vendor || "（未命名）").slice(0, 60),
       amount,
       currency,
-      category: "購物",
+      category: null, // the file does not say
       note: "",
     });
     if (usedLine > i) i = usedLine;

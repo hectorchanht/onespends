@@ -451,7 +451,7 @@ test("JSON array: mixed ja/en keys parse, bad row skipped", () => {
   assert.strictEqual(rows[0].amount, 12800);
   assert.strictEqual(rows[0].vendor, "ワンピース フィギュア");
   assert.strictEqual(rows[0].currency, "JPY");
-  assert.strictEqual(rows[0].category, "購物");
+  assert.strictEqual(rows[0].category, null); // the file does not say
   assert.strictEqual(rows[1].date, "2026-10-21");
   assert.strictEqual(rows[1].amount, 5400);
   assert.strictEqual(rows[1].vendor, "Game cartridge");
@@ -493,7 +493,7 @@ test("HTML table: Jauce-style won items parse (header + rows, total row skipped)
   assert.strictEqual(rows[0].amount, 25000);
   assert.strictEqual(rows[0].vendor, "レトロ腕時計 セイコー");
   assert.strictEqual(rows[0].currency, "JPY");
-  assert.strictEqual(rows[0].category, "購物");
+  assert.strictEqual(rows[0].category, null); // the file does not say
   assert.strictEqual(rows[1].date, "2026-10-16");
   assert.strictEqual(rows[1].amount, 48500);
 });

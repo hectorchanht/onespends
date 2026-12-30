@@ -114,7 +114,7 @@ await inChrome(async (it) => {
     w.OneSpendsPreview.exit();
     eq([vendors(), await stored()], before);
   });
-  await it.known("export then import turns the default category 未分類 into 其他 and drops a spend of 0", async () => {
+  await it("export then import keeps the default category 未分類 and a spend of 0", async () => {
     $("addBtn").click();
     await save({ vendor: "免費", amount: "0" });
     const { parseCSV } = await w.eval("import('/js/parser.js')");
