@@ -47,7 +47,7 @@ await known("the analytics comment promises an opt-out that no page offers", () 
 
 // The real Worker on the fake D1, with sign-in stubbed: a new device pulls the way js/sync.js does.
 const auth = "data:text/javascript," + encodeURIComponent(`
-  export const defineAuth = (c) => c, createD1Store = () => ({}), getSessionUser = async () => ({ id: "u1", email: "a@example.com" });
+  export const defineAuth = (c) => c, createD1Store = () => ({}), ensureAuthSchema = async () => {}, getSessionUser = async () => ({ id: "u1", email: "a@example.com" });
   export const requestMagicLink = 0, verifyMagicToken = 0, verifyCode = 0, destroySession = 0, sessionCookie = 0, requestIp = 0;`);
 registerHooks({ resolve: (s, c, next) => (s === "@dawn-studio/auth" ? { url: auth, shortCircuit: true } : next(s, c)) });
 const { default: worker } = await import("../worker/src/worker.js");
