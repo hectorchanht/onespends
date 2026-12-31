@@ -11,5 +11,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
-      # worker.test.mjs needs a bundle built from a dawn-auth checkout, so it runs locally only
+      # worker.test.mjs tests the bundle, which worker/build.mjs makes from a dawn-auth checkout
+      - uses: actions/checkout@v4
+        with: { repository: hectorchanht/dawn-auth, ref: b9b435685cae500bbdff479945ab33f70b50917a, path: dawn-auth }
+      - run: npm install --no-audit --no-fund
+        working-directory: dawn-auth
+      - run: node worker/build.mjs && node worker/test/worker.test.mjs
       - run: for f in tests/*.test.mjs worker/test/softdelete.test.mjs; do echo "== $f"; node "$f" || exit 1; done

@@ -23,7 +23,7 @@ const env = {
   ASSETS: { fetch: async () => new Response("STATIC-ASSET", { status: 200 }) },
 };
 const ORIGIN = "https://onespends.dawnstudio.app";
-const call = (path, { method = "GET", body, cookie } = {}) =>
+const call = (path, { method = "GET", body, cookie, env: e = env } = {}) =>
   worker.fetch(
     new Request(ORIGIN + path, {
       method,
@@ -34,7 +34,7 @@ const call = (path, { method = "GET", body, cookie } = {}) =>
       },
       body: body ? JSON.stringify(body) : undefined,
     }),
-    env
+    e
   );
 
 let passed = 0;
@@ -178,6 +178,79 @@ const rec = (id, amount, updatedAt) => ({
   const me = await call("/api/auth/me", { cookie: cookie2 });
   assert.equal(me.status, 401);
   ok("logout → session destroyed");
+}
+
+// --- closed account: users.deleted_at (soft delete) --------------------------
+const signIn = async (e, email) => {
+  const before = sentEmails.length;
+  await call("/api/auth/request", { method: "POST", body: { email }, env: e });
+  assert.equal(sentEmails.length, before + 1);
+  const body = { email, code: sentEmails[before].text.match(/\b(\d{6})\b/)[1] };
+  const res = await call("/api/auth/verify", { method: "POST", body, env: e });
+  assert.equal(res.status, 200);
+  return res.headers.get("Set-Cookie");
+};
+{
+  const email = "closed@example.com";
+  const old = (await signIn(env, email)).split(";")[0];
+  assert.equal((await call("/api/auth/me", { cookie: old })).status, 200);
+  await call("/api/sync", { method: "PUT", cookie: old, body: { records: [rec("closed-1", 9, 300000)] } });
+  env.DB._raw.prepare("UPDATE users SET deleted_at = ? WHERE email = ?").run(Date.now(), email);
+  assert.equal((await call("/api/auth/me", { cookie: old })).status, 401);
+  assert.equal((await call("/api/sync?since=0", { cookie: old })).status, 401);
+  ok("deleted_at set → the session is refused on /me and /sync");
+
+  const fresh = (await signIn(env, email)).split(";")[0];
+  const pull = await (await call("/api/sync?since=0", { cookie: fresh })).json();
+  assert.equal(pull.records.length, 0);
+  assert.equal((await call("/api/auth/me", { cookie: old })).status, 401);
+  const rows = env.DB._raw.prepare("SELECT email, deleted_at FROM users WHERE email LIKE ?").all("%" + email);
+  assert.equal(rows.length, 2);
+  assert.equal(rows.filter((r) => r.email === email && r.deleted_at === null).length, 1);
+  ok("signing in again opens a new, empty account; the closed row is kept");
+}
+
+// --- a database from before deleted_at is brought up to date by the Worker ----
+const oldDb = () => {
+  const db = makeFakeD1();
+  db._raw.exec("ALTER TABLE users DROP COLUMN deleted_at; ALTER TABLE sessions DROP COLUMN created_at;");
+  return db;
+};
+const columns = (db, table) => db._raw.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+{
+  const old = { ...env, DB: oldDb() };
+  old.DB._raw.exec("INSERT INTO users (id, email, trial_ends_at) VALUES ('u1', 'old@example.com', 5)");
+  const all = await Promise.all([1, 2, 3].map(() => call("/api/health", { env: old })));
+  assert.deepEqual(all.map((r) => r.status), [200, 200, 200]);
+  assert.deepEqual(await all[0].json(), { ok: true, columns: { "users.deleted_at": true } });
+  assert.ok(columns(old.DB, "users").includes("deleted_at"));
+  assert.ok(columns(old.DB, "sessions").includes("created_at"));
+  assert.deepEqual({ ...old.DB._raw.prepare("SELECT * FROM users").get() }, {
+    id: "u1", email: "old@example.com", created_at: null, trial_ends_at: 5, deleted_at: null,
+  });
+  ok("GET /api/health adds the missing columns, keeps the rows, and is safe when called at once");
+}
+{
+  const old = { ...env, DB: oldDb() };
+  await signIn(old, "first@example.com");
+  assert.ok(columns(old.DB, "users").includes("deleted_at"));
+  ok("a sign-in that arrives before the health call adds them too");
+}
+{
+  const db = oldDb();
+  const locked = { prepare: (sql) => db.prepare(/^ALTER/.test(sql) ? "ALTER TABLE no_such_table ADD COLUMN x" : sql) };
+  const old = { ...env, DB: locked };
+  const res = await call("/api/health", { env: old });
+  assert.equal(res.status, 503);
+  assert.deepEqual(await res.json(), { ok: false, columns: { "users.deleted_at": false } });
+  await signIn(old, "still-works@example.com");
+  ok("column cannot be added → health 503, sign-in still works");
+}
+
+// --- the cookie stays on this host --------------------------------------------
+{
+  assert.doesNotMatch(await signIn(env, "cookie@example.com"), /Domain=/i);
+  ok("session cookie is host-only, as in browsers already signed in");
 }
 
 globalThis.fetch = realFetch;

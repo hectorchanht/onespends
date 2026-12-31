@@ -1,18 +1,23 @@
 -- OneSpends D1 schema — database "onespends-db".
--- Auth tables are the @dawn-studio/auth schema (~/workspace/dawn-auth/schema.sql)
--- verbatim, except users gains two nullable columns (created_at, trial_ends_at)
+-- A database from before a column was added gets it from the Worker itself
+-- (ensureAuthSchema, run by GET /api/health on every deploy); this file does not add
+-- columns to an existing table.
+-- Auth tables are the @dawn-studio/auth schema (schema.sql in hectorchanht/dawn-auth),
+-- except users gains two nullable columns (created_at, trial_ends_at)
 -- which the lib's INSERT/SELECT (id, email) simply never touches.
 -- The worker sets trial_ends_at = first-verify time + 90 days (standing rule:
 -- new apps get a 90-day full trial).
 
 CREATE TABLE IF NOT EXISTS users (
-  -- R3 soft delete (conv-575): no code path deletes a user; the only deletion is an account-erasure request.
-  -- hard-delete: account erasure (GDPR Art. 17) must really remove the row, since it holds the email (PII).
-  -- A soft-deleted row would keep that PII, and this table is the shared @dawn-studio/auth schema (no private deleted_at fork).
+  -- R3 soft delete (conv-575): closing an account sets deleted_at (epoch ms, NULL = live), a column of the
+  -- shared schema since @dawn-studio/auth 0.4.0. The library then refuses the user's sessions. Signing in
+  -- again opens a new account, and the old row's email becomes 'deleted:<id>:<email>'.
+  -- hard-delete: account erasure (GDPR Art. 17) must really remove the row: a closed row still holds the email (PII).
   id TEXT PRIMARY KEY,
   email TEXT NOT NULL UNIQUE,
   created_at INTEGER,
-  trial_ends_at INTEGER
+  trial_ends_at INTEGER,
+  deleted_at INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS magic_tokens (
@@ -30,7 +35,8 @@ CREATE INDEX IF NOT EXISTS idx_magic_tokens_email ON magic_tokens(email);
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id),
-  expires_at INTEGER NOT NULL
+  expires_at INTEGER NOT NULL,
+  created_at INTEGER
 );
 
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);

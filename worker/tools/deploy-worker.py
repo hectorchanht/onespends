@@ -11,6 +11,9 @@ Flow:
      Scripts API as multipart (metadata + module), with bindings:
      DB (D1 onespends-db) and RESEND_API_KEY (secret_text).
   3. Ensure the zone route onespends.dawnstudio.app/api/* → onespends-api.
+  4. GET /api/health until it answers 200. That call makes the Worker add any
+     auth column its database lacks (users.deleted_at) and read it back, so
+     the migration needs no SQL by hand. Not 200 in time = exit 1.
 
 Re-running is idempotent: it uploads a new script version, refreshes the
 secret with a newly minted key, and leaves an existing route alone. (Old
@@ -20,6 +23,7 @@ if it ever matters — they are domain-scoped, sending-only.)
 import json
 import subprocess
 import sys
+import time
 import urllib.request
 import uuid
 
@@ -32,6 +36,7 @@ DB_ID = "40e08871-7b2b-4c07-a272-e9ac5b7e5e2b"  # onespends-db
 SCRIPT = "onespends-api"
 ROUTE_PATTERN = "onespends.dawnstudio.app/api/*"
 DOMAIN = "dawnstudio.app"
+HEALTH_URL = "https://onespends.dawnstudio.app/api/health"
 UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"}
 CF_API = "/home/hatch/workspace/custom-skills/local-cloudflare/bin/cf-api"
 
@@ -59,6 +64,25 @@ def cf_api(method, path, body=None):
         print("cf-api error:", json.dumps(d.get("errors"))[:300], file=sys.stderr)
         sys.exit(1)
     return d["result"]
+
+
+def check_health(url=HEALTH_URL, tries=12, wait=5):
+    """The new Worker needs a few seconds to reach the edge; until then the old one answers 404."""
+    last = "no answer"
+    for i in range(tries):
+        if i:
+            time.sleep(wait)
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=20) as r:
+                body = json.loads(r.read())
+                if body.get("columns", {}).get("users.deleted_at") is True:
+                    print("health ok:", json.dumps(body))
+                    return
+                last = json.dumps(body)[:200]
+        except (OSError, ValueError) as e:
+            last = str(e)
+    print("health check failed:", last, file=sys.stderr)
+    sys.exit(1)
 
 
 def main():
@@ -112,6 +136,9 @@ def main():
     else:
         r = cf_api("POST", f"/client/v4/zones/{ZONE_ID}/workers/routes", {"pattern": ROUTE_PATTERN, "script": SCRIPT})
         print("route created:", r.get("id"), ROUTE_PATTERN, "→", SCRIPT)
+
+    # 4. migrate and verify
+    check_health()
 
 
 if __name__ == "__main__":

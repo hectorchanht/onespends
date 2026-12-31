@@ -18,6 +18,7 @@
 import {
   defineAuth,
   createD1Store,
+  ensureAuthSchema,
   requestMagicLink,
   verifyMagicToken,
   verifyCode,
@@ -39,7 +40,16 @@ function makeCfg(env) {
     resendApiKey: env.RESEND_API_KEY,
     magicPagePath: "/app",
     cookieName: "onespends_session",
+    // Host-only, as in every browser already signed in. The library's default for this
+    // domain is .dawnstudio.app, which would send the session to every other Dawn site.
+    cookie: { domain: "" },
   });
+}
+
+/** The auth store, once this database has the columns the library needs (users.deleted_at). */
+async function authStore(env) {
+  await ensureAuthSchema(env.DB);
+  return createD1Store(env.DB);
 }
 
 function json(body, status = 200, headers = {}) {
@@ -60,7 +70,7 @@ async function readJson(request) {
 /** Session user + trial fields (the lib's AccountUser is id/email only). */
 async function currentUser(env, request) {
   const cfg = makeCfg(env);
-  const store = createD1Store(env.DB);
+  const store = await authStore(env);
   const user = await getSessionUser(store, cfg, request);
   if (!user) return null;
   const row = await env.DB
@@ -89,6 +99,15 @@ async function ensureTrial(env, userId) {
     .run();
 }
 
+// ---------- health ----------
+
+/** Called by every deploy (tools/deploy-worker.py): migrates the live database, then reads the column back. */
+async function handleHealth(env) {
+  await ensureAuthSchema(env.DB);
+  const has = await env.DB.prepare("SELECT deleted_at FROM users LIMIT 1").first().then(() => true, () => false);
+  return json({ ok: has, columns: { "users.deleted_at": has } }, has ? 200 : 503);
+}
+
 // ---------- auth routes ----------
 
 async function handleAuthRequest(env, request) {
@@ -96,7 +115,7 @@ async function handleAuthRequest(env, request) {
   const email = body && typeof body.email === "string" ? body.email : "";
   if (!email) return json({ error: "invalid-email" }, 400);
   const cfg = makeCfg(env);
-  const store = createD1Store(env.DB);
+  const store = await authStore(env);
   const result = await requestMagicLink(store, cfg, {
     email,
     origin: new URL(request.url).origin,
@@ -122,7 +141,7 @@ async function handleAuthVerify(env, request) {
   const code = body && typeof body.code === "string" ? body.code : "";
   if (!email || !code) return json({ error: "invalid" }, 400);
   const cfg = makeCfg(env);
-  const store = createD1Store(env.DB);
+  const store = await authStore(env);
   const result = await verifyCode(store, cfg, { email, code, ip: requestIp(request) });
   if (!result.ok) {
     const status = result.result === "rate-limited" || result.result === "too-many-attempts" ? 429 : 401;
@@ -139,7 +158,7 @@ async function handleAuthVerifyLink(env, request) {
   const token = body && typeof body.token === "string" ? body.token : "";
   if (!token) return json({ error: "invalid-token" }, 400);
   const cfg = makeCfg(env);
-  const store = createD1Store(env.DB);
+  const store = await authStore(env);
   const result = await verifyMagicToken(store, cfg, token);
   if (!result.ok) return json({ error: result.reason }, 401);
   await ensureTrial(env, result.user.id);
@@ -156,7 +175,7 @@ async function handleAuthMe(env, request) {
 
 async function handleAuthLogout(env, request) {
   const cfg = makeCfg(env);
-  const store = createD1Store(env.DB);
+  const store = await authStore(env);
   const { clearCookie } = await destroySession(store, cfg, request);
   return json({ ok: true }, 200, { "Set-Cookie": clearCookie });
 }
@@ -263,6 +282,7 @@ async function handleSyncPush(env, request) {
 async function handleApi(env, request, url) {
   const path = url.pathname;
   const method = request.method;
+  if (path === "/api/health" && method === "GET") return handleHealth(env);
   if (path === "/api/auth/request" && method === "POST") return handleAuthRequest(env, request);
   if (path === "/api/auth/verify" && method === "POST") return handleAuthVerify(env, request);
   if (path === "/api/auth/verify-link" && method === "POST") return handleAuthVerifyLink(env, request);

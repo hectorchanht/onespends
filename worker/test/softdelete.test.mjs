@@ -1,6 +1,7 @@
 // R3 soft delete by default (conv-575, Dawn-App-Playbook §A): seam test.
 // spends is soft by design (append-only log, deletes are tombstone versions);
-// users is hard-deleted only on an account-erasure request. This test fails if
+// users has deleted_at (filtered by @dawn-studio/auth) and is hard-deleted only on
+// an account-erasure request. This test fails if
 // app code starts hard-deleting either table, or if the schema loses the
 // tombstone column or the recorded reasons.
 // Run: node worker/test/softdelete.test.mjs
@@ -34,7 +35,11 @@ assert.match(
 );
 assert.doesNotMatch(worker, /UPDATE\s+spends\b/i, "spends is append-only: no in-place UPDATE");
 
-// 3. users records why its only deletion (account erasure) is a real delete.
+// 3. users can be soft-deleted, and the Worker adds the column to a database that lacks it.
+assert.match(table("users"), /^\s*deleted_at INTEGER,?$/m, "users has deleted_at");
+assert.match(worker, /await ensureAuthSchema\(env\.DB\)/, "worker.js brings an older database up to date");
+
+// 4. users records why its only deletion (account erasure) is a real delete.
 assert.match(table("users"), /hard-delete:\s*account erasure/, "users records the erasure reason");
 
 console.log("softdelete seam ok");
