@@ -25,7 +25,7 @@ export const summary = () => console.log(`${passed} passed`);
 // the session is the cookie "user=<id>", and the code or link token is right when it is `good`.
 const auth = "data:text/javascript," + encodeURIComponent(`
   const user = (id) => ({ id, email: id + "@example.com" });
-  export const defineAuth = (c) => c, createD1Store = (db) => db, requestIp = () => "192.0.2.1";
+  export const defineAuth = (c) => c, createD1Store = (db) => db, ensureAuthSchema = async () => {}, requestIp = () => "192.0.2.1";
   export const getSessionUser = async (s, c, req) => { const m = /user=(\\w+)/.exec(req.headers.get("cookie") || ""); return m ? user(m[1]) : null; };
   export const requestMagicLink = async (s, c, { email }) => { if (email === "throw") throw new Error("boom"); return email; };
   export const verifyCode = async (s, c, { email, code }) => code === "good" ? { ok: true, user: user(email), sessionToken: email } : { ok: false, result: code };
