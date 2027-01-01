@@ -769,7 +769,3 @@ export async function renderStats(allSpends) {
     }
   }
 }
-
-export function resetStatsCurrencyChoice() {
-  statsState.currencyChosen = false;
-}
